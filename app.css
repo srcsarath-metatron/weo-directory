@@ -26,7 +26,9 @@ svg{display:block}
 
 /* ---------- atmosphere ---------- */
 #bg{position:fixed;inset:-24px;transform:translate(calc(var(--px)*-12px),calc(var(--py)*-12px));transition:transform .9s var(--ease-settle)}
-#bgTris path{opacity:.5}
+#bgTris path{--k:0;transform-box:fill-box;transform-origin:center;opacity:calc(var(--o,.4)*var(--dim,1) + (var(--lit,.95) - var(--o,.4)*var(--dim,1))*var(--k));
+  fill:color-mix(in srgb,var(--accent) calc(var(--k)*100%),#fff);transform:scale(calc(1 + var(--k)*.9)) rotate(calc(var(--k)*60deg));
+  transition:opacity .7s var(--ease-settle),fill .7s var(--ease-settle),transform .9s var(--ease-settle)}
 
 /* ---------- top bar ---------- */
 #top{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:22px clamp(18px,2.6vw,44px)}
@@ -287,7 +289,8 @@ html.dark{--ink-900:#eef2f9;--ink-600:#a9b3c8;--ink-400:#6d7890;--ice-1:#161c2b;
   --nm-raised:6px 8px 18px rgba(0,0,0,.5),-3px -3px 10px rgba(255,255,255,.035);
   --nm-sm:3px 4px 10px rgba(0,0,0,.4),-1px -1px 4px rgba(255,255,255,.035);
   --nm-inset:inset 3px 3px 7px rgba(0,0,0,.5),inset -2px -2px 5px rgba(255,255,255,.05);color-scheme:dark}
-html.dark #bg svg{opacity:.06}
+html.dark #bg svg>rect{opacity:.05}
+html.dark #bgTris{--dim:.12;--lit:.8}
 html.dark .logo{filter:brightness(0) invert(1)}
 html.dark #base{opacity:.1}
 html.dark #coreDeco>circle:nth-child(1){stroke:#1d2434}
