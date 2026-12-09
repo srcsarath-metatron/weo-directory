@@ -69,6 +69,7 @@ svg{display:block}
 body.list #sortBtn{display:inline-flex}
 .ib.starred{color:#8A6200}.ib.starred svg,.pill.starred svg{fill:currentColor}
 .pill.share.starred{color:var(--o-gold)}
+.pill.share.ico{width:38px;padding:0;justify-content:center}
 .pill.share.auto[aria-pressed="false"]{opacity:.55}
 .pill.share.auto[aria-pressed="true"] svg{color:var(--accent)}
 .pill.field{padding:0 14px;color:var(--ink-600);box-shadow:var(--nm-inset);cursor:text;width:42px;overflow:hidden;transition:width .45s var(--ease-portal)}

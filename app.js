@@ -574,7 +574,7 @@ function thFill(i) {
   if (n.tags && n.tags.length) { const row = h('div', 'tags'); n.tags.forEach(t => row.appendChild(h('span', 'tag', t))); thInfo.appendChild(row); }
   thInfo.appendChild(metaRow(n)); thInfo.appendChild(h('div', 'file', n.src === 'drive' ? n.file : n.path));
   const row = h('div', 'thActs'); thInfo.appendChild(row);
-  if (n.src === 'local' || TEAM) { const sb = h('button', 'pill share'); sb.type = 'button'; const paint = () => { const on = stars.has(n.id); sb.innerHTML = ICON.star + `<span>${on ? 'Starred' : 'Star'}</span>`; sb.classList.toggle('starred', on); sb.setAttribute('aria-pressed', on); };
+  if (n.src === 'local' || TEAM) { const sb = h('button', 'pill share ico'); sb.type = 'button'; const paint = () => { const on = stars.has(n.id); sb.innerHTML = ICON.star; sb.title = on ? 'Remove star' : 'Star this clip'; sb.setAttribute('aria-label', sb.title); sb.classList.toggle('starred', on); sb.setAttribute('aria-pressed', on); };
     sb.addEventListener('click', e => { e.stopPropagation(); toggleStar(n); paint(); if (V.nodes[S.focus] === n) renderPanel(n); }); paint(); row.appendChild(sb); }
   if (n.kind === 'video' || n.kind === 'drive-video') { const ab = h('button', 'pill share auto'); ab.type = 'button'; ab.title = 'Play the next clip when this one ends';
     const paint = () => { ab.innerHTML = ICON.play + `<span>Autoplay ${AUTONEXT ? 'on' : 'off'}</span>`; ab.setAttribute('aria-pressed', AUTONEXT); };
