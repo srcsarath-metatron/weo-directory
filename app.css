@@ -26,7 +26,7 @@ svg{display:block}
 
 /* ---------- atmosphere ---------- */
 #bg{position:fixed;inset:-24px;transform:translate(calc(var(--px)*-12px),calc(var(--py)*-12px));transition:transform .9s var(--ease-settle)}
-#bgLit,#bgDots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#bgLit,#bgDots,.bgZ{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #bg svg{position:relative}
 #bgTris path{opacity:.5}
 

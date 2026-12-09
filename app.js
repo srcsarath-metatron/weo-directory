@@ -521,22 +521,28 @@ $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
 // The background is a close-packed field of dots, each with its own size. Dots near the mouse rise off the page and take the accent colour.
 const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 32, TH = 27.712, LR = 130; let litRaf = 0, litT = 0;
+// The dots sit on three sheets at different depths; nearer sheets slide further against the pointer.
+const DZ = [dots, dots.cloneNode(), dots.cloneNode()], ZF = REDUCED ? [0, 0, 0] : [0, 10, 22], zOf = rad => rad < 6 ? 0 : rad < 11 ? 1 : 2;
+DZ[1].removeAttribute('id'); DZ[2].removeAttribute('id'); DZ[1].className = DZ[2].className = 'bgZ'; dots.after(DZ[1], DZ[2]);
+let PXt = 0, PYt = 0, PX = 0, PY = 0, pRaf = 0;
+function pTick() { pRaf = 0; PX += (PXt - PX) * .08; PY += (PYt - PY) * .08;
+  DZ.forEach((cv, k) => { if (k) cv.style.transform = `translate(${(-PX * ZF[k]).toFixed(2)}px,${(-PY * ZF[k]).toFixed(2)}px)`; });
+  if (Math.abs(PXt - PX) + Math.abs(PYt - PY) > .002) pRaf = requestAnimationFrame(pTick); }
 const dotR = (r, i) => { let h = Math.imul(r, 73856093) ^ Math.imul(i, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const t = (h >>> 0) % 1000 / 1000; return 2.7 + t * t * 15; };
 function litSize() {
   const d = Math.min(2, devicePixelRatio || 1), w = lit.clientWidth, hh = lit.clientHeight;
-  for (const cv of [lit, dots]) { cv.width = w * d; cv.height = hh * d; cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
+  for (const cv of [lit, ...DZ]) { cv.width = w * d; cv.height = hh * d; cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
   // Three depths, drawn back to front: small dots lie far and faint, large ones float nearest and cast a soft shadow on those behind.
-  const c = dots.getContext('2d'), dark = document.documentElement.classList.contains('dark'), sh = dark ? '0,0,0' : '70,90,140';
+  const dark = document.documentElement.classList.contains('dark'), sh = dark ? '0,0,0' : '70,90,140';
   const Z = dark ? [[0, 6, .03, 0, 0, 0], [6, 11, .055, 6, 3, .5], [11, 99, .09, 16, 8, .7]] : [[0, 6, .26, 0, 0, 0], [6, 11, .5, 5, 2.5, .16], [11, 99, .82, 16, 8, .3]];
-  c.clearRect(0, 0, w, hh);
-  for (const [lo, hi, a, blur, dy, sa] of Z) {
+  Z.forEach(([lo, hi, a, blur, dy, sa], k) => { const c = DZ[k].getContext('2d'); c.clearRect(0, 0, w, hh);
     c.fillStyle = `rgba(255,255,255,${a})`; c.shadowColor = `rgba(${sh},${sa})`; c.shadowBlur = blur * d; c.shadowOffsetX = dy * .5 * d; c.shadowOffsetY = dy * d;
     for (let r = 0; r * TH < hh + TH; r++) for (let i = 0, off = r & 1 ? TW / 2 : 0; i * TW < w + TW; i++) {
       const rad = dotR(r, i); if (rad < lo || rad >= hi) continue;
       c.beginPath(); c.arc(i * TW + off, r * TH, rad, 0, 6.2832); c.fill();
     }
-  }
-  c.shadowColor = 'transparent';
+    c.shadowColor = 'transparent';
+  });
 }
 litSize(); addEventListener('resize', litSize);
 function litAt(cx, cy) {
@@ -544,9 +550,9 @@ function litAt(cx, cy) {
   for (let r = Math.max(0, Math.floor((y - LR) / TH)); r <= Math.ceil((y + LR) / TH); r++) {
     const off = r & 1 ? TW / 2 : 0;
     for (let i = Math.max(0, Math.floor((x - LR) / TW) - 1); i <= Math.ceil((x + LR) / TW); i++) {
-      const px = i * TW + off, py = r * TH, d = Math.hypot(px - x, py - y); if (d > LR) continue;
+      const rad = dotR(r, i), z = zOf(rad), px = i * TW + off, py = r * TH, d = Math.hypot(px - PX * ZF[z] - x, py - PY * ZF[z] - y); if (d > LR) continue;
       const k = Math.pow(1 - d / LR, 1.6), key = r + ',' + i, o = LIT.get(key);
-      if (!o) LIT.set(key, { e: k, x: px, y: py, rad: dotR(r, i) }); else if (k > o.e) o.e = k;
+      if (!o) LIT.set(key, { e: k, x: px, y: py, rad, z }); else if (k > o.e) o.e = k;
     }
   }
   if (!litRaf) { litT = 0; litRaf = requestAnimationFrame(litDraw); }
@@ -558,9 +564,9 @@ function litDraw(ts) {
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = '#fff'; c.lineWidth = 1;
   const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
   c.fillStyle = dark ? '#000' : '#5b6b8f';       // shadows first, where each dot was
-  for (const o of LIT.values()) { disc(o.x + o.e * 3, o.y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
+  for (const o of LIT.values()) { o.X = o.x - PX * ZF[o.z]; o.Y = o.y - PY * ZF[o.z]; disc(o.X + o.e * 3, o.Y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
   for (const [key, o] of LIT) {                   // then the dot itself, up and to the left, a little larger
-    disc(o.x - o.e * 2, o.y - o.e * 4.5, o.rad * (1 + o.e * .35) + o.e * 1.2);
+    disc(o.X - o.e * 2, o.Y - o.e * 4.5, o.rad * (1 + o.e * .35) + o.e * 1.2);
     c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();
     c.globalAlpha = o.e * (dark ? .7 : .6); c.fillStyle = accent; c.fill();
     c.globalAlpha = Math.min(1, o.e * (dark ? .5 : 1.4)); c.stroke();
@@ -569,7 +575,7 @@ function litDraw(ts) {
   c.globalAlpha = 1;
   if (LIT.size) litRaf = requestAnimationFrame(litDraw); else c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
 }
-addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); }, { passive: true });
+addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); PXt = e.clientX / innerWidth - .5; PYt = e.clientY / innerHeight - .5; if (!pRaf) pRaf = requestAnimationFrame(pTick); }, { passive: true });
 
 /* ---------- theatre: the portal jump out of the core ---------- */
 const th = $('#theatre'), thStage = $('#thStage'), thInfo = $('#thInfo'); let thIdx = -1, thFolder = null, thT = 0;
