@@ -519,11 +519,18 @@ function litDraw(ts) {
   const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.93, dt / 16);
   c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
   c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = '#fff'; c.lineWidth = 1;
+  // Each lit cell is a small tile raised off the grid: a soft shadow where it was, the tile itself up and to the left, slightly larger.
+  const tri = (o, ox, oy, sc) => { const y0 = o.r * TH, y1 = y0 + TH, mx = o.ax + TW / 2, my = y0 + TH * (o.up ? 2 / 3 : 1 / 3), P = (x, y) => [mx + (x - mx) * sc + ox, my + (y - my) * sc + oy];
+    const p = o.up ? [P(o.ax, y1), P(o.ax + TW, y1), P(mx, y0)] : [P(o.ax, y0), P(o.ax + TW, y0), P(mx, y1)];
+    c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.lineTo(p[2][0], p[2][1]); c.closePath(); };
+  const accent = c.fillStyle;
+  c.fillStyle = dark ? '#000' : '#5b6b8f';
+  for (const o of LIT.values()) { tri(o, o.e * 7, o.e * 11, 1); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
   for (const [key, o] of LIT) {
-    const y0 = o.r * TH, y1 = y0 + TH;
-    c.beginPath();
-    if (o.up) { c.moveTo(o.ax, y1); c.lineTo(o.ax + TW, y1); c.lineTo(o.ax + TW / 2, y0); } else { c.moveTo(o.ax, y0); c.lineTo(o.ax + TW, y0); c.lineTo(o.ax + TW / 2, y1); }
-    c.closePath(); c.globalAlpha = o.e * (dark ? .42 : .5); c.fill(); c.globalAlpha = o.e * (dark ? .25 : .9); c.stroke();
+    tri(o, -o.e * 4, -o.e * 9, 1 + o.e * .07);
+    c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();       // the tile's own face
+    c.globalAlpha = o.e * (dark ? .55 : .5); c.fillStyle = accent; c.fill();                              // tinted by the collection colour
+    c.globalAlpha = Math.min(1, o.e * (dark ? .5 : 1.4)); c.stroke();
     o.e *= fade; if (o.e < .015) LIT.delete(key);
   }
   c.globalAlpha = 1;
