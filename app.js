@@ -250,7 +250,7 @@ function build() {
 /* ---------- phones: the dial becomes an arc on the right edge ---------- */
 // The circle's centre sits off-screen to the right; the focused wedge is always turned to nine o'clock,
 // later clips run downwards, and a vertical drag turns the arc.
-const mqArc = matchMedia('(max-width: 700px) and (orientation: portrait)'); let ARC = mqArc.matches;
+const mqArc = matchMedia('(max-width: 700px) and (orientation: portrait)'); let ARC = mqArc.matches; const TOUCHY = matchMedia('(hover: none)').matches;   // no mouse: the selected wedge counts as the hovered one
 document.body.classList.toggle('arc', ARC);
 mqArc.addEventListener('change', () => { ARC = mqArc.matches; document.body.classList.toggle('arc', ARC); S.hover = false; S.fT = Math.max(0, S.focus) + .5; kick(); });
 
@@ -330,7 +330,7 @@ const playable = n => n.kind === 'video' || !!streamUrl(n);
 // With no clip selected (the collections dial), the centre plays clips picked at random from the whole library, muted, a few seconds each.
 function idleNext(c) {
   clearTimeout(idT); idT = 0; idC = c || null;
-  if (V.level === 'list' || theatreOpen() || REDUCED) return;
+  if (V.level === 'list' || theatreOpen() || REDUCED || ARC) return;
   idT = setTimeout(() => idleNext(), c ? 2147483647 : 9000);
   if (document.hidden) return;
   const pool = c ? [c] : ITEMS.filter(playable); if (!pool.length) { clearTimeout(idT); idT = 0; return; }
@@ -349,26 +349,29 @@ function renderCore(n) {
   $('#name').textContent = list ? n.title : n.label;
   $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
   if (list || !idT) stopPreview();
-  const hot = S.hot && !ARC, url = !list ? '' : n.kind === 'video' ? n.url : hot ? streamUrl(n) : '';   // Drive clips preview on mouse hover only
+  const hot = S.hot && !ARC; let clip = n, url = !list ? '' : n.kind === 'video' ? n.url : hot || ARC || TOUCHY ? streamUrl(n) : '';   // Drive clips preview under the mouse, or when selected by touch
   document.body.classList.toggle('vid', list && (n.kind === 'video' || !!streamUrl(n)));
   if (!list) { setWave(null);
-    const its = hot && n.type === 'coll' ? n.items || ITEMS.filter(x => x.folder === n.id) : [], c = its.find(x => x.poster && x.poster === n.poster && playable(x)) || its.find(playable) || null;
-    if (c ? c !== idC : idC || !idT) idleNext(c);
-    return; }
-  lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
-  lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
-  setWave(n.wave || null, 0);
+    const its = (hot || ARC) && n.type === 'coll' ? n.items || ITEMS.filter(x => x.folder === n.id) : [], c = its.find(x => x.poster && x.poster === n.poster && playable(x)) || its.find(playable) || null;
+    if (!ARC) { if (c ? c !== idC : idC || !idT) idleNext(c); return; }
+    if (!c) return; clip = c; url = c.kind === 'video' ? c.url : streamUrl(c);      // phone: there is no centre, so the selected collection plays in its own wedge
+  } else {
+    lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
+    lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
+    setWave(n.wave || null, 0);
+  }
   if (!url || theatreOpen()) return;
   pvT = setTimeout(() => {
     const play = (v, quiet) => {
       v.muted = quiet || S.muted; v.src = url;
-      v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
+      v.onloadedmetadata = () => { if (clip.dur > 12) { try { v.currentTime = Math.min(clip.dur * .18, 7); } catch {} } };
       const go = () => v.play().then(() => { v.classList.add('on'); kick(); });
       go().catch(() => { v.muted = true; go().catch(() => {}); });
     };
+    if (ARC) return play(wedgeVid, true);            // phone: silently in the selected wedge
     play(lensVid);                                   // the clip plays in the centre...
-    if (S.hot && !ARC) play(wedgeVid, true);         // ...and, under the pointer, silently in its own wedge too
-  }, n.kind === 'video' ? 240 : 450);
+    if (S.hot) play(wedgeVid, true);                 // ...and, under the pointer, silently in its own wedge too
+  }, clip.kind === 'video' ? 240 : 450);
 }
 [lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration && !idT) setPlayed(v.currentTime / v.duration); }));
 function paintMute() { $('#mute').innerHTML = S.muted ? ICON.off : ICON.on; }
@@ -518,7 +521,7 @@ $('#search').addEventListener('click', () => $('#q').focus());
 let qT = 0;
 $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => search(v), 220); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
-addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
+['pointermove', 'pointerdown'].forEach(t => addEventListener(t, e => { if (!theatreOpen()) litAt(e.clientX, e.clientY); }, { passive: true }));   // mouse or finger
 // The background is a close-packed field of dots, each with its own size. Dots near the mouse rise off the page and take the accent colour.
 const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 32, TH = 27.712, LR = 130, DPR = Math.min(2, devicePixelRatio || 1); let litRaf = 0, litT = 0;
 // The dots sit on three sheets at different depths; nearer sheets slide further against the pointer.

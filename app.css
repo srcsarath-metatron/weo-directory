@@ -103,7 +103,6 @@ html.dark #dial::before{background:rgba(255,255,255,.035)}
 #ring.hot{cursor:pointer}
 #wedgeVid{position:absolute;left:0;top:0;width:0;height:0;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .35s var(--ease-standard)}
 #wedgeVid.on{opacity:1}
-body.arc #wedgeVid{display:none}
 .w .veil{fill:#e6ecf4;opacity:.56;transition:opacity .45s var(--ease-portal)}
 .w.on .veil{opacity:0}
 #ring.hot .w:not(.on) .veil{opacity:.72}
@@ -335,7 +334,10 @@ body.arc #dial{position:absolute;left:calc(100vw - var(--D)*.246);top:calc(50dvh
 body.arc #core{display:none}
 body.arc #wave{display:none}
 body.arc #panel{left:14px;right:calc(var(--D)*.227 + 12px);top:calc(50dvh + 52px);bottom:auto;transform:translateY(-50%);
-  width:auto;max-height:calc(100dvh - 132px);padding:4px 12px 4px 2px;background:none;border-right:3px solid var(--accent)}
+  width:auto;max-height:calc(100dvh - 196px);padding:14px 14px 14px 16px;border-radius:22px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  border:1px solid var(--glass-brd);border-right:3px solid var(--accent);box-shadow:var(--nm-sm)}
+body.arc #panel:empty{display:none}
+body.arc #panel>:last-child{margin-bottom:0}
 body.arc #panel h1{font-size:21px;line-height:1.08;margin:6px 0 12px}
 body.arc #panel>.actions{flex-wrap:wrap;margin-bottom:14px}
 body.arc #panel p{font-size:13.5px;line-height:1.5}
