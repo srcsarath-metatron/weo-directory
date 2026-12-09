@@ -500,7 +500,40 @@ $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout
 // Background triangles wake up as the mouse passes: nearer ones grow, turn and take the accent colour.
 let triRaf = 0, triX = -1e4, triY = -1e4;
 function wakeTris() { triRaf = 0; for (const t of TRIS) { const d = Math.hypot(t.x - triX, t.y - triY), k = d < 230 ? +(1 - d / 230).toFixed(2) : 0; if (k !== t.k) { t.k = k; t.e.style.setProperty('--k', k); } } }
-addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; triX = e.clientX; triY = e.clientY; if (!triRaf) triRaf = requestAnimationFrame(wakeTris); }, { passive: true });
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; triX = e.clientX; triY = e.clientY; if (!triRaf) triRaf = requestAnimationFrame(wakeTris); litAt(e.clientX, e.clientY); }, { passive: true });
+// The whole lattice does the same: every cell of the triangle grid near the mouse lights and fades, everywhere but under the dial.
+const lit = $('#bgLit'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 64, TH = 55.425, LR = 190; let litRaf = 0, litT = 0;
+function litSize() { const d = Math.min(2, devicePixelRatio || 1); lit.width = lit.clientWidth * d; lit.height = lit.clientHeight * d; litCtx.setTransform(d, 0, 0, d, 0, 0); }
+litSize(); addEventListener('resize', litSize);
+function litAt(cx, cy) {
+  const x = cx + 24 + (cx / innerWidth - .5) * 12, y = cy + 24 + (cy / innerHeight - .5) * 12;   // into the background's own space (it drifts against the pointer)
+  const b = dial.getBoundingClientRect(), dx = b.left + b.width / 2 + 24, dy = b.top + b.height / 2 + 24, dr = b.width / 2 + 14;
+  for (let r = Math.floor((y - LR) / TH); r <= Math.floor((y + LR) / TH); r++) {
+    const off = r & 1 ? TW / 2 : 0;
+    for (let i = Math.floor((x - LR) / TW) - 1; i <= Math.floor((x + LR) / TW) + 1; i++) for (let up = 0; up < 2; up++) {
+      const ax = TW * i + off + (up ? TW / 2 : 0), mx = ax + TW / 2, my = r * TH + TH * (up ? 2 / 3 : 1 / 3);   // a = left corner of the flat edge
+      const d = Math.hypot(mx - x, my - y); if (d > LR || Math.hypot(mx - dx, my - dy) < dr) continue;
+      const k = Math.pow(1 - d / LR, 1.6), key = r + ',' + i + ',' + up, o = LIT.get(key);
+      if (!o) LIT.set(key, { e: k, ax, r, up }); else if (k > o.e) o.e = k;
+    }
+  }
+  if (!litRaf) { litT = 0; litRaf = requestAnimationFrame(litDraw); }
+}
+function litDraw(ts) {
+  litRaf = 0; const dt = litT ? Math.min(64, ts - litT) : 16; litT = ts;
+  const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.93, dt / 16);
+  c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
+  c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = '#fff'; c.lineWidth = 1;
+  for (const [key, o] of LIT) {
+    const y0 = o.r * TH, y1 = y0 + TH;
+    c.beginPath();
+    if (o.up) { c.moveTo(o.ax, y1); c.lineTo(o.ax + TW, y1); c.lineTo(o.ax + TW / 2, y0); } else { c.moveTo(o.ax, y0); c.lineTo(o.ax + TW, y0); c.lineTo(o.ax + TW / 2, y1); }
+    c.closePath(); c.globalAlpha = o.e * (dark ? .42 : .5); c.fill(); c.globalAlpha = o.e * (dark ? .25 : .9); c.stroke();
+    o.e *= fade; if (o.e < .015) LIT.delete(key);
+  }
+  c.globalAlpha = 1;
+  if (LIT.size) litRaf = requestAnimationFrame(litDraw); else c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
+}
 document.documentElement.addEventListener('pointerleave', () => { triX = triY = -1e4; if (!triRaf) triRaf = requestAnimationFrame(wakeTris); });
 addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); }, { passive: true });
 

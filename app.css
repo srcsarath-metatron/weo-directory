@@ -26,6 +26,7 @@ svg{display:block}
 
 /* ---------- atmosphere ---------- */
 #bg{position:fixed;inset:-24px;transform:translate(calc(var(--px)*-12px),calc(var(--py)*-12px));transition:transform .9s var(--ease-settle)}
+#bgLit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #bgTris path{--k:0;transform-box:fill-box;transform-origin:center;opacity:calc(var(--o,.4)*var(--dim,1) + (var(--lit,.95) - var(--o,.4)*var(--dim,1))*var(--k));
   fill:color-mix(in srgb,var(--accent) calc(var(--k)*100%),#fff);transform:scale(calc(1 + var(--k)*.9)) rotate(calc(var(--k)*60deg));
   transition:opacity .7s var(--ease-settle),fill .7s var(--ease-settle),transform .9s var(--ease-settle)}
