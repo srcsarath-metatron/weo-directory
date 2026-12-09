@@ -148,11 +148,11 @@ body.arc #hoverGlow,body.arc .w .rim{display:none}
   max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #sub{font-size:clamp(8px,2.5cqw,12.5px);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-600);font-variant-numeric:tabular-nums;white-space:nowrap}
 #mute{position:absolute;right:15%;bottom:9%;opacity:0;pointer-events:none;transition:opacity .45s}
-body.list #lens{transform:translate(-50%,-55%) scale(1);opacity:1}
-body.list #plate{transform:translateY(27cqw)}
-body.list #name{font-size:clamp(12px,4.6cqw,24px)}
-body.list #eyebrow{top:5.2%}
-body.list #sub{display:none}
+body.list #lens,body.idle #lens{transform:translate(-50%,-55%) scale(1);opacity:1}
+body.list #plate,body.idle #plate{transform:translateY(27cqw)}
+body.list #name,body.idle #name{font-size:clamp(12px,4.6cqw,24px)}
+body.list #eyebrow,body.idle #eyebrow{top:5.2%}
+body.list #sub,body.idle #sub{display:none}
 body.list.vid #mute{opacity:1;pointer-events:auto}
 
 /* ---------- panel (right) ---------- */

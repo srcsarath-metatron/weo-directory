@@ -325,18 +325,32 @@ function focusOn(i, force) {
   S.edit = false; renderCore(n); renderPanel(n);
 }
 
-let pvT = 0;
+let pvT = 0, idT = 0;
+// With no clip selected (the collections dial), the centre plays clips picked at random from the whole library, muted, a few seconds each.
+function idleNext() {
+  clearTimeout(idT); idT = 0;
+  if (V.level === 'list' || theatreOpen() || REDUCED) return;
+  idT = setTimeout(idleNext, 9000);
+  if (document.hidden) return;
+  const pool = ITEMS.filter(n => n.kind === 'video' || streamUrl(n)); if (!pool.length) { clearTimeout(idT); idT = 0; return; }
+  const n = pool[Math.random() * pool.length | 0], v = lensVid;
+  v.classList.remove('on'); lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none'; lensGlyph.innerHTML = '';
+  document.body.classList.add('idle');
+  v.muted = true; v.src = n.kind === 'video' ? n.url : streamUrl(n);
+  v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
+  v.play().then(() => { if (idT) v.classList.add('on'); }).catch(() => {});
+}
 const streamUrl = n => TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
-function stopPreview() { clearTimeout(pvT); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
+function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
 function renderCore(n) {
   const i = S.focus, list = V.level === 'list';
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
   $('#name').textContent = list ? n.title : n.label;
   $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
-  stopPreview();
+  if (list || !idT) stopPreview();
   const hot = S.hot && !ARC, url = !list ? '' : n.kind === 'video' ? n.url : hot ? streamUrl(n) : '';   // Drive clips preview on mouse hover only
   document.body.classList.toggle('vid', list && (n.kind === 'video' || !!streamUrl(n)));
-  if (!list) { setWave(null); return; }
+  if (!list) { setWave(null); if (!idT) idleNext(); return; }
   lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
   lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
   setWave(n.wave || null, 0);
@@ -349,7 +363,7 @@ function renderCore(n) {
     go().catch(() => { v.muted = true; go().catch(() => {}); });
   }, n.kind === 'video' ? 240 : 450);
 }
-[lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration) setPlayed(v.currentTime / v.duration); }));
+[lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration && !idT) setPlayed(v.currentTime / v.duration); }));
 function paintMute() { $('#mute').innerHTML = S.muted ? ICON.off : ICON.on; }
 function toggleMute() { S.muted = !S.muted; LS.set('weo.muted', S.muted); lensVid.muted = wedgeVid.muted = S.muted; paintMute(); }
 $('#mute').addEventListener('click', e => { e.stopPropagation(); toggleMute(); }); paintMute();
