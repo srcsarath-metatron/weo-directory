@@ -530,7 +530,6 @@ function litDraw(ts) {
   c.globalAlpha = 1;
   if (LIT.size) litRaf = requestAnimationFrame(litDraw); else c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
 }
-document.documentElement.addEventListener('pointerleave', () => { triX = triY = -1e4; if (!triRaf) triRaf = requestAnimationFrame(wakeTris); });
 addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); }, { passive: true });
 
 /* ---------- theatre: the portal jump out of the core ---------- */
