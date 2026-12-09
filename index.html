@@ -35,11 +35,13 @@
     <button class="pill tog" type="button" data-f="ratio" data-v="16:9" aria-pressed="false" title="Landscape clips only">16:9</button>
     <button class="pill tog" type="button" data-f="sound" aria-pressed="false" title="Clips with an audio track only">Sound</button>
     <button class="pill tog" type="button" data-f="ship" aria-pressed="false" title="Hide proxies, duplicates, superseded and pending re-renders">Ship-ready</button>
+    <button class="pill tog" type="button" id="sortBtn" aria-pressed="false" title="Change the order of the clips">Order</button>
   </div>
   <label id="search" class="pill field" title="Search every clip  ( / )">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
     <input id="q" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search clips">
   </label>
+  <button id="themeBtn" class="ib" type="button"></button>
   <button id="srcBtn" class="ib" title="Google Drive sources" aria-label="Google Drive sources">
     <svg viewBox="0 0 24 24"><path d="M9 4h6l6 10.5-3 5.5H6l-3-5.5z"/><path d="M9 4l6 10.5M3 14.5h12M15 4L9 14.5"/></svg>
   </button>
@@ -77,6 +79,8 @@
       </g>
       <g id="wave"></g>
     </svg>
+
+    <video id="wedgeVid" muted loop playsinline preload="none" aria-hidden="true"></video>
 
     <div id="core" tabindex="-1">
       <div id="eyebrow" class="eyebrow"></div>

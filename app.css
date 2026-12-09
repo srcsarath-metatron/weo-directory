@@ -46,7 +46,11 @@ svg{display:block}
 .pill.ghost{color:var(--ink-600)}
 #filters{display:flex;gap:8px}
 .pill.tog{height:34px;padding:0 13px;font-size:12px;color:var(--ink-600)}
-.pill.tog[aria-pressed="true"]{background:var(--ink-900);color:#fff;border-color:transparent}
+.pill.tog[aria-pressed="true"]{background:var(--ink-900);color:var(--ice-1);border-color:transparent}
+#sortBtn{display:none}
+body.list #sortBtn{display:inline-flex}
+.ib.starred{color:#8A6200}.ib.starred svg,.pill.starred svg{fill:currentColor}
+.pill.share.starred{color:var(--o-gold)}
 .pill.field{padding:0 14px;color:var(--ink-600);box-shadow:var(--nm-inset);cursor:text;width:42px;overflow:hidden;transition:width .45s var(--ease-portal)}
 .pill.field:hover,.pill.field:focus-within{width:230px;transform:none}
 .pill.field svg{flex:none}
@@ -73,6 +77,9 @@ svg{display:block}
   transform:translate(calc(var(--px)*5px),calc(var(--py)*5px));transition:transform .9s var(--ease-settle)}
 #ring{width:100%;height:100%;overflow:visible;cursor:default;touch-action:none}
 #ring.hot{cursor:pointer}
+#wedgeVid{position:absolute;left:0;top:0;width:0;height:0;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .35s var(--ease-standard)}
+#wedgeVid.on{opacity:1}
+body.arc #wedgeVid{display:none}
 .w .veil{fill:#e6ecf4;opacity:.56;transition:opacity .45s var(--ease-portal)}
 .w.on .veil{opacity:0}
 #ring.hot .w:not(.on) .veil{opacity:.72}
@@ -138,7 +145,8 @@ body.list.vid #mute{opacity:1;pointer-events:auto}
 .note{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 11px;margin:0 0 16px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:var(--accent-ink)}
 .meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--ink-900);font-variant-numeric:tabular-nums}
 .file{margin:0 0 18px;font-size:12px;letter-spacing:.02em;color:var(--ink-400);overflow-wrap:anywhere}
-.actions{display:flex;align-items:center;gap:8px}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{white-space:nowrap}
 .edit{display:grid;gap:8px;margin:0 0 14px}
 .inp{width:100%;border:0;outline:0;border-radius:14px;padding:10px 13px;font-size:13px;background:rgba(255,255,255,.55);box-shadow:var(--nm-inset)}
 textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
@@ -162,7 +170,10 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
 #thInfo .tag{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.13);box-shadow:none;color:#c7d0e2}
 #thInfo .meta{color:#eaeef8}
 #thInfo .file{color:#6d7890}
-.pill.share{margin-top:18px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);box-shadow:none;color:#eaeef8}
+.thActs{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#thStage{position:relative}
+#thStage.load::after{content:'';position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:var(--accent);animation:spin .9s linear infinite;pointer-events:none}
+.pill.share{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);box-shadow:none;color:#eaeef8}
 .pill.share:hover{background:rgba(255,255,255,.16);box-shadow:none}
 #thStage video.r916{aspect-ratio:9/16;width:min(100%,calc((100dvh - var(--thV))*9/16))}
 #thStage video.r169{aspect-ratio:16/9;width:min(100%,calc((100dvh - var(--thV))*16/9))}
@@ -230,12 +241,12 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
   #thInfo .eyebrow{font-size:11px}
   #thInfo h2{margin:4px 0 4px;font-size:18px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #thInfo p{margin:0;font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  #thInfo .tags,#thInfo .meta,#thInfo .file,#thInfo .share{display:none}
+  #thInfo .tags,#thInfo .meta,#thInfo .file,#thInfo .thActs{display:none}
   #thInfo.more{max-height:62dvh;overflow:auto;padding:18px 24px calc(84px + env(safe-area-inset-bottom));background:rgba(10,13,21,.94);border-radius:24px 24px 0 0;text-align:left}
   #thInfo.more h2{white-space:normal;font-size:22px;margin:6px 0 10px}
   #thInfo.more p{display:block;font-size:14.5px;line-height:1.6;margin-bottom:16px}
   #thInfo.more .tags,#thInfo.more .meta{display:flex}
-  #thInfo.more .share{display:inline-flex}
+  #thInfo.more .thActs{display:flex}
   #thClose{top:12px;right:12px}
   #thFull{top:12px;right:64px}
   .nav.prev,#thNext,#theatre.wide #thNext{top:auto;bottom:calc(38px + env(safe-area-inset-bottom));margin:0;z-index:2}
@@ -269,6 +280,31 @@ body.arc #panel .file{word-break:break-all}
   #panel>.actions{order:-1;margin-bottom:10px}
   #panel>.edit{order:-1;align-self:stretch}
   #thInfo{padding-top:64px}
+}
+/* ---------- dark ---------- */
+html.dark{--ink-900:#eef2f9;--ink-600:#a9b3c8;--ink-400:#6d7890;--ice-1:#161c2b;--ice-2:#0f141f;--ice-3:#0a0d15;--band:#39425a;
+  --glass:rgba(255,255,255,.07);--glass-brd:rgba(255,255,255,.12);
+  --nm-raised:6px 8px 18px rgba(0,0,0,.5),-3px -3px 10px rgba(255,255,255,.035);
+  --nm-sm:3px 4px 10px rgba(0,0,0,.4),-1px -1px 4px rgba(255,255,255,.035);
+  --nm-inset:inset 3px 3px 7px rgba(0,0,0,.5),inset -2px -2px 5px rgba(255,255,255,.05);color-scheme:dark}
+html.dark #bg svg{opacity:.06}
+html.dark .logo{filter:brightness(0) invert(1)}
+html.dark #base{opacity:.1}
+html.dark #coreDeco>circle:nth-child(1){stroke:#1d2434}
+html.dark #coreDeco>circle:nth-child(2){fill:#141a27;filter:drop-shadow(10px 14px 16px rgba(0,0,0,.6))}
+html.dark .w .veil{fill:#0c1019}
+html.dark .w .blank{fill:#1b2233}
+html.dark #lens{background-color:#1b2233;box-shadow:0 0 0 5px #141a27,14px 18px 34px rgba(0,0,0,.6)}
+html.dark .tag,html.dark .inp,html.dark #dList li,html.dark #readout .k{background:rgba(255,255,255,.07)}
+html.dark .eyebrow b,html.dark .tag:hover,html.dark .w.on .glyph,html.dark #lensGlyph{color:var(--accent);stroke:var(--accent)}
+html.dark .eyebrow b,html.dark .tag:hover{stroke:none}
+html.dark .ib.starred{color:var(--o-gold)}
+html.dark #sheet{background:rgba(8,11,18,.6)}
+html.dark .card{background:rgba(22,28,43,.9)}
+html.dark .pill.field input{color:var(--ink-900)}
+@media (max-aspect-ratio: 13/10){
+  html.dark body:not(.arc) #panel{background:linear-gradient(to top,rgba(12,16,25,.96) 70%,rgba(12,16,25,0))}
+  html.dark #search:focus-within{background:rgba(20,26,39,.97)}
 }
 @media (prefers-reduced-motion: reduce){
   .spin{animation:none}

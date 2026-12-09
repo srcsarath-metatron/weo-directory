@@ -12,6 +12,7 @@ const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+document.documentElement.classList.toggle('dark', LS.get('weo.theme', '') === 'dark');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- geometry (degrees, clockwise from 12 o'clock) ---------- */
@@ -55,6 +56,9 @@ const ICON = {
   out: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   sync: '<svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 00-14.5 2M5 16a8 8 0 0014.5-2M19 4v4h-4M5 20v-4h4"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
   on: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>',
   off: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
 };
@@ -84,13 +88,26 @@ function localNode(it) {
     color: c.color, ink: c.ink, coll: c.label || it.folder, folder: it.folder, driveId: it.driveId || DRIVE_OF[it.path] || '',
     ...(TEAM && { kind: it.kind === 'video' ? 'drive-video' : 'drive-file', url: `https://drive.google.com/file/d/${it.driveId}/preview` }) };
 }
-const ITEMS = CAT.items.map(localNode), byPath = Object.fromEntries(ITEMS.map(x => [x.path, x]));
+const HOUSEKEEPING = /^(09|10|11|12)-/;       // proxies, duplicates, superseded, pending: not shown on the team site
+const ITEMS = CAT.items.filter(it => !TEAM || !HOUSEKEEPING.test(it.folder)).map(localNode), byPath = Object.fromEntries(ITEMS.map(x => [x.path, x]));
 // A Drive file that is a copy of a local clip plays the local file; Drive stays the place to share it from.
 const driveItem = (f, src) => byPath[f.path] ? { ...byPath[f.path], driveId: f.id, coll: src.name + ' · ' + byPath[f.path].coll } : driveNode(f, src);
 
+/* ---------- links, stars, order ---------- */
+const baseName = f => f.replace(/\.[a-z0-9]{2,5}$/i, '');
+const SLUG = {}; ITEMS.forEach(x => { const b = baseName(x.file); SLUG[b] = b in SLUG ? null : x; });   // short name when unique, else the full id
+const slugOf = n => n.src !== 'local' ? '' : SLUG[baseName(n.file)] ? baseName(n.file) : n.id;
+const SHARE = !!TEAM && /^https?:$/.test(location.protocol);     // on the team site a clip's link is the site itself
+const clipLink = n => SHARE && slugOf(n) ? location.origin + location.pathname + '#' + encodeURIComponent(slugOf(n)) : n.driveId ? driveLink(n.driveId) : '';
+const copyTitle = SHARE ? 'Copy link to this clip' : 'Copy Drive share link';
+const stars = new Set(LS.get('weo.stars', []));
+const toggleStar = n => { stars.has(n.id) ? stars.delete(n.id) : stars.add(n.id); LS.set('weo.stars', [...stars]); return stars.has(n.id); };
+const SORTS = [['', 'Order'], ['new', 'Newest'], ['long', 'Longest'], ['az', 'A–Z']];
+let SORT = LS.get('weo.sort', ''); if (!SORTS.some(x => x[0] === SORT)) SORT = '';
+const sorted = a => SORT === 'new' ? [...a].sort((x, y) => (y.date || '').localeCompare(x.date || '')) : SORT === 'long' ? [...a].sort((x, y) => (y.dur || 0) - (x.dur || 0)) : SORT === 'az' ? [...a].sort((x, y) => x.title.localeCompare(y.title)) : a;
+
 /* ---------- filters ---------- */
 const F = LS.get('weo.filters', { ratio: '', sound: false, ship: false });
-const HOUSEKEEPING = /^(09|10|11|12)-/;
 const filtering = () => !!(F.ratio || F.sound || F.ship);
 const pass = n => (!F.ratio || n.ratio === F.ratio) && (!F.sound || n.audio === true) && (!F.ship || !HOUSEKEEPING.test(n.folder));
 function withNotes(n) { const o = notes[n.id]; return o ? { ...n, title: o.t || n.title, summary: o.s != null ? o.s : n.summary, tags: o.g || n.tags, edited: true } : n; }
@@ -115,6 +132,10 @@ function homeNodes() {
       poster: pick.length ? pick[Math.floor(pick.length * .38)].poster : '', glyph: pick.length ? '' : 'page' };
   }).filter(Boolean);
   out.forEach((n, i) => { n.n = i + 1; n.total = out.length; });
+  const st = ITEMS.concat(FRESH).filter(x => stars.has(x.id) && pass(x));
+  if (st.length) out.push({ type: 'coll', id: 'stars', label: 'Starred', color: '#F7C62B', ink: '#8A6200', of: 'Shortlist', n: 1, total: 1, items: st, count: st.length,
+    size: st.reduce((a, x) => a + x.size, 0), dur: Math.round(st.reduce((a, x) => a + (x.dur || 0), 0)), poster: (st.find(x => x.poster) || {}).poster || '', glyph: 'file',
+    blurb: 'Clips you starred. The list is kept in this browser.' });
   sources.forEach(s => out.push({ type: 'drive', id: 'src:' + s.id, label: s.name, color: '#3A95F2', ink: '#2C6FBF', src: s, glyph: 'drive',
     poster: s.items && s.items.length ? (driveItem(s.items[0], s).poster) : '', count: s.items ? s.items.filter(f => pass(driveItem(f, s))).length : null,
     blurb: s.err || (s.baked ? `Your Drive folder, as listed on ${s.listed}. Sorted into the same collections as the local library.` : s.items ? 'A Google Drive folder, listed live.' : driveKey ? 'A Google Drive folder.' : 'A Google Drive folder. Opens in Google’s own grid until an API key is added.') }));
@@ -130,7 +151,7 @@ function homeNodes() {
 const V = { level: 'home', nodes: [], parent: null, n: 0, step: 0, wrap: true, start: 0, A: 0, els: [] };
 const S = { focus: 0, f: .5, fT: .5, hover: false, hot: false, lift: 0, enter: 1, t0: 0, muted: LS.get('weo.muted', true), edit: false, homeFocus: 0, raf: 0 };
 const ring = $('#ring'), gW = $('#wedges'), glow = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'hoverGlow'; $('#wedges').before(p); return p; })(), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
-const lens = $('#lens'), lensVid = $('#lensVid'), lensGlyph = $('#lensGlyph'), panel = $('#panel');
+const wedgeVid = $('#wedgeVid'), lens = $('#lens'), lensVid = $('#lensVid'), lensGlyph = $('#lensGlyph'), panel = $('#panel');
 const WAVE_N = 72, waveEls = [];
 
 /* ---------- static decoration ---------- */
@@ -143,9 +164,9 @@ const WAVE_N = 72, waveEls = [];
     const s = 18 + rnd() * 34, x = rnd() * W, y = rnd() * H, up = rnd() > .5 ? 1 : -1;
     svg('path', { d: `M${x} ${y - s * .58 * up}L${x + s / 2} ${y + s * .29 * up}L${x - s / 2} ${y + s * .29 * up}Z`, opacity: (.25 + rnd() * .45).toFixed(2) }, g);
   }
-  const c = CAT.collections, tot = c.reduce((a, x) => a + x.size, 0), dur = c.reduce((a, x) => a + x.dur, 0);
+  const c = [...new Set(ITEMS.map(x => x.folder))], tot = ITEMS.reduce((a, x) => a + x.size, 0), dur = ITEMS.reduce((a, x) => a + (x.dur || 0), 0);
   $('#readout').innerHTML =
-    `<b>// Library</b><br>${c.length} collections · ${CAT.items.length} items<br>${Math.round(dur / 60)} min · ${fmtSize(tot)}<br>Scanned ${(CAT.generated || '').slice(0, 10)}<hr>` +
+    `<b>// Library</b><br>${c.length} collections · ${ITEMS.length} items<br>${Math.round(dur / 60)} min · ${fmtSize(tot)}<br>Scanned ${(CAT.generated || '').slice(0, 10)}<hr>` +
     `<span class="k">←→</span>Turn<br><span class="k">↵</span>Open<br><span class="k">Esc</span>Back<br><span class="k">/</span>Search`;
 })();
 
@@ -183,7 +204,7 @@ function goHome() {
   setView('home', homeNodes(), null, S.homeFocus);
 }
 function openList(nodes, parent) {
-  V.all = nodes; const shown = nodes.filter(pass).map(withNotes);
+  V.all = nodes; const shown = sorted(nodes.filter(pass).map(withNotes));
   if (shown.length) return setView('list', shown, parent, 0);
   emptyList(parent, 'Nothing here with these filters', `Clear a filter to see the ${nodes.length} ${nodes.length === 1 ? 'clip' : 'clips'} in ${parent.label}.`);
 }
@@ -199,6 +220,12 @@ document.querySelectorAll('#filters .tog').forEach(b => {
   b.addEventListener('click', () => { if (k === 'ratio') F.ratio = on() ? '' : v; else F[k] = !F[k]; LS.set('weo.filters', F); document.querySelectorAll('#filters .tog').forEach(x => x.dispatchEvent(new Event('paint'))); S.homeFocus = 0; refilter(); });
   b.addEventListener('paint', paint); paint();
 });
+
+{ const b = $('#sortBtn'), paint = () => { b.textContent = SORTS.find(x => x[0] === SORT)[1]; b.setAttribute('aria-pressed', !!SORT); };
+  b.addEventListener('click', () => { SORT = SORTS[(SORTS.findIndex(x => x[0] === SORT) + 1) % SORTS.length][0]; LS.set('weo.sort', SORT); paint(); if (V.level === 'list') refilter(); }); paint();
+  const t = $('#themeBtn'), root = document.documentElement, tp = () => { const d = root.classList.contains('dark'); t.innerHTML = d ? ICON.sun : ICON.moon; t.title = d ? 'Light' : 'Dark'; t.setAttribute('aria-label', d ? 'Switch to light' : 'Switch to dark'); };
+  t.addEventListener('click', () => { LS.set('weo.theme', root.classList.toggle('dark') ? 'dark' : ''); tp(); }); tp();
+  if (TEAM) $('#filters [data-f="ship"]').hidden = true; }
 
 function build() {
   gW.textContent = ''; V.els = [];
@@ -241,6 +268,13 @@ function frame(ts) {
   draw();
   if (busy) kick(); else S.t0 = 0;
 }
+// The hover preview is an HTML video laid exactly over the lifted wedge and clipped to its shape.
+function placeWedgeVid(r1, a0, a1) {
+  const k = dial.offsetWidth / 1040, b = bbox(R.img0, r1, a0, a1), r0 = R.acc1 + 7, L = a1 - a0 > 180 ? 1 : 0, st = wedgeVid.style;
+  const P = (r, a) => { const t = a * Math.PI / 180; return ((r * Math.sin(t) - b[0]) * k).toFixed(1) + ' ' + ((-r * Math.cos(t) - b[1]) * k).toFixed(1); };
+  st.left = ((b[0] + 520) * k).toFixed(1) + 'px'; st.top = ((b[1] + 520) * k).toFixed(1) + 'px'; st.width = (b[2] * k).toFixed(1) + 'px'; st.height = (b[3] * k).toFixed(1) + 'px';
+  st.clipPath = `path('M${P(r1, a0)}A${(r1 * k).toFixed(1)} ${(r1 * k).toFixed(1)} 0 ${L} 1 ${P(r1, a1)}L${P(r0, a1)}A${(r0 * k).toFixed(1)} ${(r0 * k).toFixed(1)} 0 ${L} 0 ${P(r0, a0)}Z')`;
+}
 const easeOut = x => 1 - Math.pow(1 - x, 4);
 function draw() {
   const N = V.n; if (!N) return;
@@ -269,7 +303,7 @@ function draw() {
     }
     o.acc.setAttribute('d', sector(R.img0, R.acc1 + 5 * k, a0, a1));
     o.rim.setAttribute('d', sector(r1 + 5, r1 + 12, a0, a1)); o.rim.style.opacity = k > .02 ? k.toFixed(2) : 0;
-    if (i === S.focus) { glow.setAttribute('d', sector(R.img0 - 6, r1 + 16, a0 - 1, a1 + 1)); glow.style.opacity = (S.lift * .6).toFixed(2); }
+    if (i === S.focus) { glow.setAttribute('d', sector(R.img0 - 6, r1 + 16, a0 - 1, a1 + 1)); glow.style.opacity = (S.lift * .6).toFixed(2); if (wedgeVid.classList.contains('on')) placeWedgeVid(r1, a0, a1); }
     o.band.setAttribute('d', sector(R.band0, R.band1, a0, a1));
     const mid = (((a0 + a1) / 2) % 360 + 360) % 360, low = !ARC && mid > 90 && mid < 270;
     o.lp.setAttribute('d', arc(low ? 311 : 299, a0, a1, low));
@@ -291,28 +325,32 @@ function focusOn(i, force) {
 }
 
 let pvT = 0;
+const streamUrl = n => TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
+function stopPreview() { clearTimeout(pvT); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
 function renderCore(n) {
   const i = S.focus, list = V.level === 'list';
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
   $('#name').textContent = list ? n.title : n.label;
   $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
-  clearTimeout(pvT); lensVid.classList.remove('on'); lensVid.pause();
-  document.body.classList.toggle('vid', list && n.kind === 'video');
+  stopPreview();
+  const hot = S.hot && !ARC, url = !list ? '' : n.kind === 'video' ? n.url : hot ? streamUrl(n) : '';   // Drive clips preview on mouse hover only
+  document.body.classList.toggle('vid', list && (n.kind === 'video' || !!streamUrl(n)));
   if (!list) { setWave(null); return; }
   lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
   lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
   setWave(n.wave || null, 0);
-  if (n.kind !== 'video' || theatreOpen()) return;
+  if (!url || theatreOpen()) return;
   pvT = setTimeout(() => {
-    lensVid.muted = S.muted; lensVid.src = n.url;
-    lensVid.onloadedmetadata = () => { if (n.dur > 12) { try { lensVid.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
-    const go = () => lensVid.play().then(() => lensVid.classList.add('on'));
-    go().catch(() => { lensVid.muted = true; go().catch(() => {}); });
-  }, 240);
+    const v = S.hot && !ARC ? wedgeVid : lensVid;      // under the pointer the clip plays in its own wedge
+    v.muted = S.muted; v.src = url;
+    v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
+    const go = () => v.play().then(() => { v.classList.add('on'); kick(); });
+    go().catch(() => { v.muted = true; go().catch(() => {}); });
+  }, n.kind === 'video' ? 240 : 450);
 }
-lensVid.addEventListener('timeupdate', () => { if (lensVid.duration) setPlayed(lensVid.currentTime / lensVid.duration); });
+[lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration) setPlayed(v.currentTime / v.duration); }));
 function paintMute() { $('#mute').innerHTML = S.muted ? ICON.off : ICON.on; }
-function toggleMute() { S.muted = !S.muted; LS.set('weo.muted', S.muted); lensVid.muted = S.muted; paintMute(); }
+function toggleMute() { S.muted = !S.muted; LS.set('weo.muted', S.muted); lensVid.muted = wedgeVid.muted = S.muted; paintMute(); }
 $('#mute').addEventListener('click', e => { e.stopPropagation(); toggleMute(); }); paintMute();
 
 function tagRow(tags, parent) {
@@ -348,7 +386,8 @@ function renderPanel(n) {
   const act = h('div', 'actions'), b = h('button', 'pill primary'); b.type = 'button'; b.innerHTML = ICON.play + '<span>Play full</span>'; if (n.kind !== 'video' && n.kind !== 'drive-video') b.lastChild.textContent = 'Open full';
   b.addEventListener('click', () => openTheatre(S.focus)); act.appendChild(b);
   if (!TEAM) act.appendChild(iconBtn('pen', 'Edit title, summary and tags', () => { S.edit = true; renderPanel(V.nodes[S.focus]); }));
-  if (n.driveId) act.appendChild(iconBtn('link', 'Copy Drive share link', e => { const btn = e.currentTarget; if (navigator.clipboard) navigator.clipboard.writeText(driveLink(n.driveId)).then(() => flash(btn)).catch(() => {}); }));
+  if (n.src === 'local' || TEAM) { const sb = iconBtn('star', stars.has(n.id) ? 'Remove star' : 'Star this clip', () => { const on = toggleStar(n); sb.classList.toggle('starred', on); sb.title = on ? 'Remove star' : 'Star this clip'; sb.setAttribute('aria-pressed', on); }); sb.classList.toggle('starred', stars.has(n.id)); sb.setAttribute('aria-pressed', stars.has(n.id)); act.appendChild(sb); }
+  if (clipLink(n)) act.appendChild(iconBtn('link', copyTitle, e => { const btn = e.currentTarget; if (navigator.clipboard) navigator.clipboard.writeText(clipLink(n)).then(() => flash(btn)).catch(() => {}); }));
   if (n.driveId) act.appendChild(iconBtn('out', 'Open in Google Drive', () => window.open(driveLink(n.driveId), '_blank', 'noopener')));
   if (n.src !== 'drive' && !TEAM) act.appendChild(iconBtn('copy', 'Copy file path', e => { const btn = e.currentTarget; if (navigator.clipboard) navigator.clipboard.writeText(n.path.replace(/\//g, '\\')).then(() => flash(btn)).catch(() => {}); }));
   add(act);
@@ -385,7 +424,7 @@ function search(q) {
   const hit = pool.filter(n => { const hay = (n.title + ' ' + n.summary + ' ' + n.tags.join(' ') + ' ' + n.file + ' ' + n.coll).toLowerCase(); return terms.every(t => hay.includes(t)); });
   const parent = { label: 'Search', search: true, color: '#3A95F2', ink: '#2C6FBF' };
   if (!hit.length) return emptyList(parent, 'Nothing matches “' + q + '”', filtering() ? 'No clip matches with the current filters on.' : 'Try a subject, a style or a tag: bakery, anime, resell, 9:16.');
-  V.all = hit; setView('list', hit.slice(0, 40), parent, 0);
+  V.all = hit; setView('list', sorted(hit).slice(0, 40), parent, 0);
 }
 
 /* ---------- pointer + keys ---------- */
@@ -402,11 +441,12 @@ function fAt(a) {
 ring.addEventListener('pointermove', e => {
   if (ARC) return;
   const p = polar(e), inRing = p.r > R.band0 - 6 && p.r < R.img1 + 8, f = inRing ? fAt(p.a) : -1;
-  ring.classList.toggle('hot', f >= 0); S.hot = f >= 0 && e.pointerType === 'mouse';
+  const was = S.hot, at = S.focus; ring.classList.toggle('hot', f >= 0); S.hot = f >= 0 && e.pointerType === 'mouse';
   if (f >= 0) { S.hover = true; S.fT = f; focusOn(Math.floor(f)); kick(); }
+  if (was !== S.hot && at === S.focus && V.level === 'list' && V.nodes[at]) renderCore(V.nodes[at]);
   else if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); }
 });
-ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); S.hot = false; kick(); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
+ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hot) { S.hot = false; if (V.level === 'list' && V.nodes[S.focus]) renderCore(V.nodes[S.focus]); } kick(); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
 // Touch: dragging round the ring scrubs through it; a tap focuses a wedge, a second tap (or the centre) opens it.
 const T = { on: false, x: 0, y: 0, drag: false, focus: -1 };
 ring.addEventListener('pointerdown', e => { T.on = ARC || e.pointerType === 'touch'; T.down = true; if (T.on) { T.x = e.clientX; T.y = e.clientY; T.drag = false; T.focus = S.focus; T.f0 = S.focus + .5; try { ring.setPointerCapture(e.pointerId); } catch {} } });
@@ -429,8 +469,10 @@ ring.addEventListener('click', e => {
   if (!T.on || i === T.focus) activate(i);
 });
 core.addEventListener('click', () => { if (V.n) activate(S.focus); });
-let wheelT = 0;
-addEventListener('wheel', e => { if (theatreOpen() || !$('#sheet').hidden || e.target.closest('#panel')) return; const now = performance.now(); if (now - wheelT < 90) return; wheelT = now; step(e.deltaY + e.deltaX > 0 ? 1 : -1); }, { passive: true });
+// Wheel and trackpad turn the dial: small trackpad movements add up to a step, a wheel notch is one step.
+let wheelT = 0, wheelAcc = 0, wheelLast = 0;
+addEventListener('wheel', e => { if (theatreOpen() || !$('#sheet').hidden || e.target.closest('#panel')) return; const now = performance.now(); if (now - wheelLast > 260) wheelAcc = 0; wheelLast = now;
+  wheelAcc += (e.deltaY + e.deltaX) * (e.deltaMode === 1 ? 40 : 1); if (Math.abs(wheelAcc) < 40 || now - wheelT < 70) return; wheelT = now; step(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; }, { passive: true });
 function step(d) {
   if (!V.n) return; const N = V.n; let i = S.focus + d;
   i = V.wrap ? (i % N + N) % N : clamp(i, 0, N - 1);
@@ -460,16 +502,19 @@ addEventListener('pointermove', e => { const st = document.documentElement.style
 const th = $('#theatre'), thStage = $('#thStage'), thInfo = $('#thInfo'); let thIdx = -1, thFolder = null, thT = 0;
 const theatreOpen = () => !th.hidden;
 function thOrigin() { const b = dial.getBoundingClientRect(); th.style.setProperty('--cx', (b.left + b.width / 2) + 'px'); th.style.setProperty('--cy', (b.top + b.height / 2) + 'px'); }
-function thShow() { clearTimeout(thT); clearTimeout(pvT); lensVid.pause(); thOrigin(); th.hidden = false; void th.offsetWidth; th.classList.add('open'); }
+function thShow() { clearTimeout(thT); stopPreview(); thOrigin(); th.hidden = false; void th.offsetWidth; th.classList.add('open'); }
 function openTheatre(i) { thFolder = null; thShow(); thFill(i); }
 function thFill(i) {
   thIdx = i; const n = V.nodes[i]; thStage.textContent = ''; thInfo.textContent = ''; th.classList.remove('wide');
   // Team site with an API key: stream the file itself into our own player. If Drive refuses, fall back to Google's embedded player.
-  const stream = TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
+  const stream = streamUrl(n); thStage.classList.remove('load');
+  const slug = slugOf(n); try { history.replaceState(null, '', slug ? '#' + encodeURIComponent(slug) : location.pathname + location.search); } catch {}
   const frame = () => { const f = h('iframe', n.ratio === '9:16' ? 'r916' : 'r169'); f.src = n.url; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = n.title; return f; };
   let m;
   if (n.kind === 'video' || stream) {
     m = h('video', n.ratio === '9:16' ? 'r916' : 'r169'); m.src = stream || n.url; m.controls = true; m.autoplay = true; m.playsInline = true; m.loop = false; if (n.poster) m.poster = n.poster;
+    const busy = on => () => { if (m.isConnected || on) thStage.classList.toggle('load', on); }; thStage.classList.add('load');
+    m.addEventListener('playing', busy(false)); m.addEventListener('canplay', busy(false)); m.addEventListener('error', busy(false)); m.addEventListener('waiting', busy(true));
     if (stream) m.addEventListener('error', () => { if (m.isConnected) m.replaceWith(frame()); }, { once: true });
   }
   else if (n.kind === 'drive-image') { m = h('img'); m.src = `https://drive.google.com/thumbnail?id=${n.driveId}&sz=w2400`; m.alt = n.title; }
@@ -479,15 +524,19 @@ function thFill(i) {
   thInfo.appendChild(h('h2', '', n.title)); if (n.summary) thInfo.appendChild(h('p', '', n.summary));
   if (n.tags && n.tags.length) { const row = h('div', 'tags'); n.tags.forEach(t => row.appendChild(h('span', 'tag', t))); thInfo.appendChild(row); }
   thInfo.appendChild(metaRow(n)); thInfo.appendChild(h('div', 'file', n.src === 'drive' ? n.file : n.path));
-  if (n.driveId) { const b = h('button', 'pill share'); b.type = 'button'; b.innerHTML = ICON.link + '<span>Copy link</span>';
-    b.addEventListener('click', e => { e.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText(driveLink(n.driveId)).then(() => { b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy link'; }, 1200); }).catch(() => {}); });
-    thInfo.appendChild(b); }
+  const row = h('div', 'thActs'); thInfo.appendChild(row);
+  if (n.src === 'local' || TEAM) { const sb = h('button', 'pill share'); sb.type = 'button'; const paint = () => { const on = stars.has(n.id); sb.innerHTML = ICON.star + `<span>${on ? 'Starred' : 'Star'}</span>`; sb.classList.toggle('starred', on); sb.setAttribute('aria-pressed', on); };
+    sb.addEventListener('click', e => { e.stopPropagation(); toggleStar(n); paint(); if (V.nodes[S.focus] === n) renderPanel(n); }); paint(); row.appendChild(sb); }
+  if (clipLink(n)) { const b = h('button', 'pill share'); b.type = 'button'; b.title = copyTitle; b.innerHTML = ICON.link + '<span>Copy link</span>';
+    b.addEventListener('click', e => { e.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText(clipLink(n)).then(() => { b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy link'; }, 1200); }).catch(() => {}); });
+    row.appendChild(b); }
   $('#thPrev').hidden = $('#thNext').hidden = V.n < 2;
 }
 function thGo(d) { if (thFolder || V.n < 2) return; const i = ((thIdx + d) % V.n + V.n) % V.n; thFill(i); S.hover = false; S.fT = i + .5; focusOn(i); kick(); }
 function closeTheatre() {
   if (th.classList.contains('full')) setFull(false);
   th.classList.remove('open'); const v = thStage.querySelector('video'); if (v) v.pause();
+  if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
   thT = setTimeout(() => { th.hidden = true; thStage.textContent = ''; if (V.level === 'list' && V.nodes[S.focus]) renderCore(V.nodes[S.focus]); }, 480);
 }
 thInfo.addEventListener('click', () => thInfo.classList.toggle('more'));   // phones: tap the caption for the full summary and tags
@@ -597,7 +646,19 @@ async function teamSync() {
 if (TEAM) { $('#srcBtn').hidden = true; if (TEAM.key) teamSync(); }
 
 /* ---------- go ---------- */
+// A link ending in #clip-name opens the site on that clip, in its collection, with the player up.
+function openHash() {
+  let k = ''; try { k = decodeURIComponent(location.hash.slice(1)); } catch {} if (!k) return;
+  const it = SLUG[k] || ITEMS.find(x => x.id === k); if (!it) return;
+  if (theatreOpen() && V.nodes[thIdx] && V.nodes[thIdx].id === it.id) return;
+  const list = ITEMS.filter(x => x.folder === it.folder), home = homeNodes(), hi = home.findIndex(n => n.id === it.folder);
+  if (hi >= 0) S.homeFocus = hi;
+  const i = list.indexOf(it); V.all = list;
+  setView('list', list.map(withNotes), home[hi] || { label: it.coll, color: it.color, ink: it.ink }, i);   // filters and order are ignored so the link always lands
+  openTheatre(i);
+}
+addEventListener('hashchange', openHash);
 addEventListener('resize', kick);
-goHome();
+goHome(); openHash();
 window.WEO = { V, S, search, goHome, activate, step };   // handy in the console
 })();
