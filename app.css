@@ -75,6 +75,10 @@ svg{display:block}
 #ring.hot{cursor:pointer}
 .w .veil{fill:#e6ecf4;opacity:.56;transition:opacity .45s var(--ease-portal)}
 .w.on .veil{opacity:0}
+#ring.hot .w:not(.on) .veil{opacity:.72}
+.w .rim{fill:var(--accent);pointer-events:none}
+#hoverGlow{fill:var(--accent);filter:blur(16px);opacity:0;pointer-events:none}
+body.arc #hoverGlow,body.arc .w .rim{display:none}
 .w .accent{fill:var(--accent);opacity:0;transition:opacity .28s}
 .w.on .accent{opacity:1}
 .w .band{fill:var(--band);transition:fill .45s var(--ease-portal)}

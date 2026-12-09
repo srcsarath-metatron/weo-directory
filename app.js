@@ -128,8 +128,8 @@ function homeNodes() {
 
 /* ---------- state ---------- */
 const V = { level: 'home', nodes: [], parent: null, n: 0, step: 0, wrap: true, start: 0, A: 0, els: [] };
-const S = { focus: 0, f: .5, fT: .5, hover: false, enter: 1, t0: 0, muted: LS.get('weo.muted', true), edit: false, homeFocus: 0, raf: 0 };
-const ring = $('#ring'), gW = $('#wedges'), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
+const S = { focus: 0, f: .5, fT: .5, hover: false, hot: false, lift: 0, enter: 1, t0: 0, muted: LS.get('weo.muted', true), edit: false, homeFocus: 0, raf: 0 };
+const ring = $('#ring'), gW = $('#wedges'), glow = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'hoverGlow'; $('#wedges').before(p); return p; })(), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
 const lens = $('#lens'), lensVid = $('#lensVid'), lensGlyph = $('#lensGlyph'), panel = $('#panel');
 const WAVE_N = 72, waveEls = [];
 
@@ -170,7 +170,7 @@ function setView(level, nodes, parent, focus = 0) {
   const total = N * V.step, target = clamp(Math.max(V.step * 1.22, 27), 0, 48), c = 2.88;
   V.A = N < 2 ? 0 : clamp((target * N / total - 1) / Math.max(.2, 1 - target * c / total), 0, 3.2);
   build();
-  S.focus = -1; S.hover = false; S.edit = false;
+  S.focus = -1; S.hover = false; S.hot = false; S.edit = false;
   S.f = S.fT = clamp(focus, 0, N - 1) + .5; S.enter = REDUCED ? 1 : 0; S.t0 = 0;
   document.body.classList.toggle('list', level === 'list');
   $('#back').hidden = level === 'home';
@@ -209,7 +209,7 @@ function build() {
     o.blank = svg('path', { class: 'blank' }, g); o.gl = svg('path', { class: 'glyph', d: GLYPH[n.glyph || (n.kind === 'page' ? 'page' : 'file')] }, g);
     if (n.poster) { o.blank.style.display = 'none'; o.gl.style.display = 'none'; }
     o.veil = svg('path', { class: 'veil' }, g);
-    o.acc = svg('path', { class: 'accent' }, g);
+    o.acc = svg('path', { class: 'accent' }, g); o.rim = svg('path', { class: 'rim' }, g);
     o.band = svg('path', { class: 'band' }, g);
     o.lp = svg('path', { id: 'lp' + i, fill: 'none' }, g);
     const t = svg('text', {}, g); o.txt = t;
@@ -235,6 +235,8 @@ function frame(ts) {
   if (V.wrap) { d = ((d % N) + N) % N; if (d > N / 2) d -= N; }
   if (Math.abs(d) > .003) { S.f += d * (1 - Math.pow(S.hover ? .6 : .82, dt / 16)); busy = true; } else S.f = S.fT;
   if (V.wrap) S.f = ((S.f % N) + N) % N;
+  const lt = S.hot && !ARC ? 1 : 0;      // pointer hover lifts the wedge out of the ring
+  if (Math.abs(lt - S.lift) > .004) { S.lift += (lt - S.lift) * (1 - Math.pow(REDUCED ? 0 : .8, dt / 16)); busy = true; } else S.lift = lt;
   if (S.enter < 1) { S.enter = Math.min(1, S.enter + dt / 900); busy = true; }
   draw();
   if (busy) kick(); else S.t0 = 0;
@@ -242,10 +244,10 @@ function frame(ts) {
 const easeOut = x => 1 - Math.pow(1 - x, 4);
 function draw() {
   const N = V.n; if (!N) return;
-  const sig = 1.15, w = new Array(N); let W = 0;
+  const sig = 1.15, w = new Array(N), up = new Array(N); let W = 0;
   for (let i = 0; i < N; i++) {
     let d = i + .5 - S.f; if (V.wrap) { d = ((d % N) + N) % N; if (d > N / 2) d -= N; }
-    W += w[i] = 1 + V.A * Math.exp(-d * d / (2 * sig * sig));
+    W += w[i] = 1 + V.A * Math.exp(-d * d / (2 * sig * sig)); up[i] = S.lift * Math.exp(-d * d * 2);
   }
   const total = N * V.step, fi = clamp(Math.floor(S.f), 0, N - 1);
   let P = 0; for (let j = 0; j < fi; j++) P += w[j] / W * total;
@@ -255,17 +257,19 @@ function draw() {
     const o = V.els[i], wd = w[i] / W * total, gap = Math.min(.45, wd * .08), s0 = ARC ? 270 - rel - wd : a, a0 = s0 + gap, a1 = s0 + wd - gap; a += wd; rel += wd;
     o.a0 = s0; o.wd = wd;
     const p = S.enter >= 1 ? 1 : easeOut(clamp(S.enter * 1.7 - i / N * .7, 0, 1));
-    const r1 = R.img0 + (R.img1 - R.img0) * p;
+    const k = up[i], r1 = R.img0 + (R.img1 - R.img0) * p + 44 * k;
     const d = sector(R.img0, r1, a0, a1);
     o.g.style.opacity = p < 1 ? p : '';
     o.cp.setAttribute('d', d); o.veil.setAttribute('d', d);
     if (o.img) { const b = bbox(R.img0, r1, a0, a1); o.img.setAttribute('x', b[0].toFixed(1)); o.img.setAttribute('y', b[1].toFixed(1)); o.img.setAttribute('width', Math.max(1, b[2]).toFixed(1)); o.img.setAttribute('height', Math.max(1, b[3]).toFixed(1)); }
     else {
       o.blank.setAttribute('d', d);
-      const m = (a0 + a1) / 2 * Math.PI / 180, rm = (R.img0 + r1) / 2, k = clamp(wd / 30, .35, 1);
-      o.gl.setAttribute('transform', `translate(${(rm * Math.sin(m)).toFixed(1)} ${(-rm * Math.cos(m)).toFixed(1)}) scale(${k.toFixed(2)})`);
+      const m = (a0 + a1) / 2 * Math.PI / 180, rm = (R.img0 + r1) / 2, gk = clamp(wd / 30, .35, 1);
+      o.gl.setAttribute('transform', `translate(${(rm * Math.sin(m)).toFixed(1)} ${(-rm * Math.cos(m)).toFixed(1)}) scale(${gk.toFixed(2)})`);
     }
-    o.acc.setAttribute('d', sector(R.img0, R.acc1, a0, a1));
+    o.acc.setAttribute('d', sector(R.img0, R.acc1 + 5 * k, a0, a1));
+    o.rim.setAttribute('d', sector(r1 + 5, r1 + 12, a0, a1)); o.rim.style.opacity = k > .02 ? k.toFixed(2) : 0;
+    if (i === S.focus) { glow.setAttribute('d', sector(R.img0 - 6, r1 + 16, a0 - 1, a1 + 1)); glow.style.opacity = (S.lift * .6).toFixed(2); }
     o.band.setAttribute('d', sector(R.band0, R.band1, a0, a1));
     const mid = (((a0 + a1) / 2) % 360 + 360) % 360, low = !ARC && mid > 90 && mid < 270;
     o.lp.setAttribute('d', arc(low ? 311 : 299, a0, a1, low));
@@ -398,11 +402,11 @@ function fAt(a) {
 ring.addEventListener('pointermove', e => {
   if (ARC) return;
   const p = polar(e), inRing = p.r > R.band0 - 6 && p.r < R.img1 + 8, f = inRing ? fAt(p.a) : -1;
-  ring.classList.toggle('hot', f >= 0);
+  ring.classList.toggle('hot', f >= 0); S.hot = f >= 0 && e.pointerType === 'mouse';
   if (f >= 0) { S.hover = true; S.fT = f; focusOn(Math.floor(f)); kick(); }
   else if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); }
 });
-ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
+ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); S.hot = false; kick(); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
 // Touch: dragging round the ring scrubs through it; a tap focuses a wedge, a second tap (or the centre) opens it.
 const T = { on: false, x: 0, y: 0, drag: false, focus: -1 };
 ring.addEventListener('pointerdown', e => { T.on = ARC || e.pointerType === 'touch'; T.down = true; if (T.on) { T.x = e.clientX; T.y = e.clientY; T.drag = false; T.focus = S.focus; T.f0 = S.focus + .5; try { ring.setPointerCapture(e.pointerId); } catch {} } });
