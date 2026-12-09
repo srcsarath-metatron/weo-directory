@@ -544,6 +544,7 @@ addEventListener('pointermove', e => { const st = document.documentElement.style
 /* ---------- theatre: the portal jump out of the core ---------- */
 const th = $('#theatre'), thStage = $('#thStage'), thInfo = $('#thInfo'); let thIdx = -1, thFolder = null, thT = 0;
 const theatreOpen = () => !th.hidden;
+let AUTONEXT = LS.get('weo.autonext', true);     // when a clip ends, the next one in the list starts
 function thOrigin() { const b = dial.getBoundingClientRect(); th.style.setProperty('--cx', (b.left + b.width / 2) + 'px'); th.style.setProperty('--cy', (b.top + b.height / 2) + 'px'); }
 function thShow() { clearTimeout(thT); stopPreview(); thOrigin(); th.hidden = false; void th.offsetWidth; th.classList.add('open'); }
 function openTheatre(i) { thFolder = null; thShow(); thFill(i); }
@@ -563,6 +564,11 @@ function thFill(i) {
   else if (n.kind === 'drive-image') { m = h('img'); m.src = `https://drive.google.com/thumbnail?id=${n.driveId}&sz=w2400`; m.alt = n.title; }
   else m = frame();
   thStage.appendChild(m); thInfo.classList.remove('more');
+  if (m.tagName === 'VIDEO') {
+    // Start by itself; if the browser refuses sound without a click (a shared link, say), start muted instead of sitting still.
+    const p = m.play(); if (p) p.catch(() => { if (!m.isConnected) return; m.muted = true; m.play().catch(() => {}); });
+    m.addEventListener('ended', () => { if (AUTONEXT && m.isConnected && !thFolder && thIdx < V.n - 1) thGo(1); });
+  }
   const eb = h('div', 'eyebrow', `${n.coll} · ${pad2(i + 1)} / ${pad2(V.n)}`); thInfo.appendChild(eb);
   thInfo.appendChild(h('h2', '', n.title)); if (n.summary) thInfo.appendChild(h('p', '', n.summary));
   if (n.tags && n.tags.length) { const row = h('div', 'tags'); n.tags.forEach(t => row.appendChild(h('span', 'tag', t))); thInfo.appendChild(row); }
@@ -570,6 +576,9 @@ function thFill(i) {
   const row = h('div', 'thActs'); thInfo.appendChild(row);
   if (n.src === 'local' || TEAM) { const sb = h('button', 'pill share'); sb.type = 'button'; const paint = () => { const on = stars.has(n.id); sb.innerHTML = ICON.star + `<span>${on ? 'Starred' : 'Star'}</span>`; sb.classList.toggle('starred', on); sb.setAttribute('aria-pressed', on); };
     sb.addEventListener('click', e => { e.stopPropagation(); toggleStar(n); paint(); if (V.nodes[S.focus] === n) renderPanel(n); }); paint(); row.appendChild(sb); }
+  if (n.kind === 'video' || n.kind === 'drive-video') { const ab = h('button', 'pill share auto'); ab.type = 'button'; ab.title = 'Play the next clip when this one ends';
+    const paint = () => { ab.innerHTML = ICON.play + `<span>Autoplay ${AUTONEXT ? 'on' : 'off'}</span>`; ab.setAttribute('aria-pressed', AUTONEXT); };
+    ab.addEventListener('click', e => { e.stopPropagation(); AUTONEXT = !AUTONEXT; LS.set('weo.autonext', AUTONEXT); paint(); }); paint(); row.appendChild(ab); }
   if (clipLink(n)) { const b = h('button', 'pill share'); b.type = 'button'; b.title = copyTitle; b.innerHTML = ICON.link + '<span>Copy link</span>';
     b.addEventListener('click', e => { e.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText(clipLink(n)).then(() => { b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy link'; }, 1200); }).catch(() => {}); });
     row.appendChild(b); }
