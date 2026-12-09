@@ -498,7 +498,7 @@ $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.va
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
 // Every cell of the background triangle grid near the mouse lights and fades.
-const lit = $('#bgLit'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 64, TH = 55.425, LR = 190; let litRaf = 0, litT = 0;
+const lit = $('#bgLit'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 16, TH = 13.856, LR = 84; let litRaf = 0, litT = 0;
 function litSize() { const d = Math.min(2, devicePixelRatio || 1); lit.width = lit.clientWidth * d; lit.height = lit.clientHeight * d; litCtx.setTransform(d, 0, 0, d, 0, 0); }
 litSize(); addEventListener('resize', litSize);
 function litAt(cx, cy) {
@@ -525,9 +525,9 @@ function litDraw(ts) {
     c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.lineTo(p[2][0], p[2][1]); c.closePath(); };
   const accent = c.fillStyle;
   c.fillStyle = dark ? '#000' : '#5b6b8f';
-  for (const o of LIT.values()) { tri(o, o.e * 7, o.e * 11, 1); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
+  for (const o of LIT.values()) { tri(o, o.e * 3, o.e * 5, 1); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
   for (const [key, o] of LIT) {
-    tri(o, -o.e * 4, -o.e * 9, 1 + o.e * .07);
+    tri(o, -o.e * 2, -o.e * 4.5, 1 + o.e * .1);
     c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();       // the tile's own face
     c.globalAlpha = o.e * (dark ? .55 : .5); c.fillStyle = accent; c.fill();                              // tinted by the collection colour
     c.globalAlpha = Math.min(1, o.e * (dark ? .5 : 1.4)); c.stroke();
