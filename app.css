@@ -95,6 +95,10 @@ body.list #sortBtn{display:inline-flex}
 #stage{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
 #dial{position:relative;width:var(--D);height:var(--D);pointer-events:auto;
   transform:translate(calc(var(--px)*5px),calc(var(--py)*5px));transition:transform .9s var(--ease-settle)}
+/* frosted disc under the whole dial: wherever the ring has no wedge, the background shows through blurred */
+#dial::before{content:'';position:absolute;z-index:-1;inset:1.1%;border-radius:50%;background:rgba(255,255,255,.22);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);
+  box-shadow:inset 0 0 0 1px var(--glass-brd);pointer-events:none}
+html.dark #dial::before{background:rgba(255,255,255,.035)}
 #ring{width:100%;height:100%;overflow:visible;cursor:default;touch-action:none}
 #ring.hot{cursor:pointer}
 #wedgeVid{position:absolute;left:0;top:0;width:0;height:0;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .35s var(--ease-standard)}
