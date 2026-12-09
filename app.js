@@ -152,7 +152,7 @@ const V = { level: 'home', nodes: [], parent: null, n: 0, step: 0, wrap: true, s
 const S = { focus: 0, f: .5, fT: .5, hover: false, hot: false, lift: 0, enter: 1, t0: 0, muted: LS.get('weo.muted', true), edit: false, homeFocus: 0, raf: 0 };
 const ring = $('#ring'), gW = $('#wedges'), glow = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'hoverGlow'; $('#wedges').before(p); return p; })(), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
 const wedgeVid = $('#wedgeVid'), lens = $('#lens'), lensVid = $('#lensVid'), lensGlyph = $('#lensGlyph'), panel = $('#panel');
-const WAVE_N = 72, waveEls = [], TRIS = [];
+const WAVE_N = 72, waveEls = [];
 
 /* ---------- static decoration ---------- */
 (function deco() {
@@ -160,10 +160,9 @@ const WAVE_N = 72, waveEls = [], TRIS = [];
   setWave(null);
   const g = $('#bgTris'), W = innerWidth + 48, H = innerHeight + 48; let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < 16; i++) {
     const s = 18 + rnd() * 34, x = rnd() * W, y = rnd() * H, up = rnd() > .5 ? 1 : -1;
-    const e = svg('path', { d: `M${x} ${y - s * .58 * up}L${x + s / 2} ${y + s * .29 * up}L${x - s / 2} ${y + s * .29 * up}Z` }, g);
-    e.style.setProperty('--o', (i < 16 ? .25 + rnd() * .45 : .08 + rnd() * .2).toFixed(2)); TRIS.push({ e, x: x - 24, y: y - 24, k: 0 });
+    svg('path', { d: `M${x} ${y - s * .58 * up}L${x + s / 2} ${y + s * .29 * up}L${x - s / 2} ${y + s * .29 * up}Z`, opacity: (.25 + rnd() * .45).toFixed(2) }, g);
   }
   const c = [...new Set(ITEMS.map(x => x.folder))], tot = ITEMS.reduce((a, x) => a + x.size, 0), dur = ITEMS.reduce((a, x) => a + (x.dur || 0), 0);
   $('#readout').innerHTML =
@@ -497,11 +496,8 @@ $('#search').addEventListener('click', () => $('#q').focus());
 let qT = 0;
 $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => search(v), 220); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
-// Background triangles wake up as the mouse passes: nearer ones grow, turn and take the accent colour.
-let triRaf = 0, triX = -1e4, triY = -1e4;
-function wakeTris() { triRaf = 0; for (const t of TRIS) { const d = Math.hypot(t.x - triX, t.y - triY), k = d < 230 ? +(1 - d / 230).toFixed(2) : 0; if (k !== t.k) { t.k = k; t.e.style.setProperty('--k', k); } } }
-addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; triX = e.clientX; triY = e.clientY; if (!triRaf) triRaf = requestAnimationFrame(wakeTris); litAt(e.clientX, e.clientY); }, { passive: true });
-// The whole lattice does the same: every cell of the triangle grid near the mouse lights and fades, everywhere but under the dial.
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
+// Every cell of the background triangle grid near the mouse lights and fades, everywhere but under the dial.
 const lit = $('#bgLit'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 64, TH = 55.425, LR = 190; let litRaf = 0, litT = 0;
 function litSize() { const d = Math.min(2, devicePixelRatio || 1); lit.width = lit.clientWidth * d; lit.height = lit.clientHeight * d; litCtx.setTransform(d, 0, 0, d, 0, 0); }
 litSize(); addEventListener('resize', litSize);
