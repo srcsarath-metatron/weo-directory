@@ -67,6 +67,15 @@ svg{display:block}
 #sortBtn{display:none}
 body.list #sortBtn{display:inline-flex}
 .ib.starred{color:#8A6200}.ib.starred svg,.pill.starred svg{fill:currentColor}
+/* top bar: on hover the button lifts, a wash of the current colour opens from its centre and a ring of that colour closes round it */
+@media (hover:hover){
+  #top .pill.tog,#top #back,#top .ib{background-image:radial-gradient(circle,color-mix(in srgb,var(--accent) 26%,transparent) 0 69%,transparent 70%);background-repeat:no-repeat;background-position:center;background-size:0% 0%;
+    transition:transform .32s var(--ease-portal),box-shadow .32s var(--ease-portal),background-size .5s var(--ease-portal),color .2s,background-color .2s}
+  #top .pill.tog:hover,#top #back:hover,#top .ib:hover,#top .pill.tog:focus-visible,#top #back:focus-visible,#top .ib:focus-visible{transform:translateY(-3px) scale(1.06);background-size:320% 320%;color:var(--ink-900);
+    box-shadow:0 0 0 2px var(--accent),0 10px 22px -8px var(--accent),var(--nm-raised)}
+  #top .pill.tog[aria-pressed="true"]:hover{color:var(--ice-1)}
+  #top .pill.tog:active,#top #back:active,#top .ib:active{transform:scale(.97);box-shadow:0 0 0 2px var(--accent),var(--nm-inset)}
+}
 .pill.share.starred{color:var(--o-gold)}
 .pill.share.ico{width:38px;padding:0;justify-content:center}
 .pill.share.auto[aria-pressed="false"]{opacity:.55}
