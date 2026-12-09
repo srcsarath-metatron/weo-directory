@@ -162,7 +162,7 @@ const WAVE_N = 72, waveEls = [];
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 16; i++) {
     const s = 18 + rnd() * 34, x = rnd() * W, y = rnd() * H, up = rnd() > .5 ? 1 : -1;
-    svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (s * .42).toFixed(1), opacity: (.25 + rnd() * .45 + up * 0).toFixed(2) }, g);
+    svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (s * .63).toFixed(1), opacity: (.25 + rnd() * .45 + up * 0).toFixed(2) }, g);
   }
   const c = [...new Set(ITEMS.map(x => x.folder))], tot = ITEMS.reduce((a, x) => a + x.size, 0), dur = ITEMS.reduce((a, x) => a + (x.dur || 0), 0);
   $('#readout').innerHTML =
@@ -499,7 +499,7 @@ $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
 // The background is a close-packed field of dots, each with its own size. Dots near the mouse rise off the page and take the accent colour.
 const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 16, TH = 13.856, LR = 84; let litRaf = 0, litT = 0;
-const dotR = (r, i) => { let h = Math.imul(r, 73856093) ^ Math.imul(i, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const t = (h >>> 0) % 1000 / 1000; return .9 + t * t * 5; };
+const dotR = (r, i) => { let h = Math.imul(r, 73856093) ^ Math.imul(i, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const t = (h >>> 0) % 1000 / 1000; return 1.35 + t * t * 7.5; };
 function litSize() {
   const d = Math.min(2, devicePixelRatio || 1), w = lit.clientWidth, hh = lit.clientHeight;
   for (const cv of [lit, dots]) { cv.width = w * d; cv.height = hh * d; cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
