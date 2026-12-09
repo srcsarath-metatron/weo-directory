@@ -171,6 +171,16 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
 .inp:focus{box-shadow:var(--nm-inset),0 0 0 2px var(--o-blue)}
 .err{min-height:0;font-size:12px;color:#C2410C}
 
+/* wide screens: the panel is a glass card beside the dial, like the pills */
+@media (min-aspect-ratio: 13/10){
+  #panel{right:clamp(12px,1.6vw,32px);width:calc(var(--side) - 34px);max-width:380px;padding:20px 18px 20px 28px;border-radius:28px;
+    background:var(--glass);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);border:1px solid var(--glass-brd);
+    box-shadow:var(--nm-raised),0 22px 50px -26px rgba(30,45,90,.45)}
+  #panel::before{content:'';position:absolute;left:12px;top:22px;bottom:22px;width:4px;border-radius:4px;background:var(--accent);transition:background .45s var(--ease-portal)}
+  #panel>:last-child{margin-bottom:0}
+  #panel:empty{display:none}
+}
+
 /* ---------- theatre ---------- */
 #theatre{position:fixed;z-index:20;inset:0;display:flex;background:#0a0d15;color:#eaeef8;
   clip-path:circle(0 at var(--cx,50%) var(--cy,50%));transition:clip-path .5s var(--ease-standard)}
