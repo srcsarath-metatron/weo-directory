@@ -520,7 +520,7 @@ $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.va
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
 // The background is a close-packed field of dots, each with its own size. Dots near the mouse rise off the page and take the accent colour.
-const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 32, TH = 27.712, LR = 130; let litRaf = 0, litT = 0;
+const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 32, TH = 27.712, LR = 130, DPR = Math.min(2, devicePixelRatio || 1); let litRaf = 0, litT = 0;
 // The dots sit on three sheets at different depths; nearer sheets slide further against the pointer.
 const DZ = [dots, dots.cloneNode(), dots.cloneNode()], ZF = REDUCED ? [0, 0, 0] : [0, 10, 22], zOf = rad => rad < 6 ? 0 : rad < 11 ? 1 : 2;
 DZ[1].removeAttribute('id'); DZ[2].removeAttribute('id'); DZ[1].className = DZ[2].className = 'bgZ'; dots.after(DZ[1], DZ[2]);
@@ -561,15 +561,15 @@ function litDraw(ts) {
   litRaf = 0; const dt = litT ? Math.min(64, ts - litT) : 16; litT = ts;
   const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.93, dt / 16);
   c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = '#fff'; c.lineWidth = 1;
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = accent; c.lineWidth = 1.6;
   const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
   c.fillStyle = dark ? '#000' : '#5b6b8f';       // shadows first, where each dot was
   for (const o of LIT.values()) { o.X = o.x - PX * ZF[o.z]; o.Y = o.y - PY * ZF[o.z]; disc(o.X + o.e * 3, o.Y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
   for (const [key, o] of LIT) {                   // then the dot itself, up and to the left, a little larger
     disc(o.X - o.e * 2, o.Y - o.e * 4.5, o.rad * (1 + o.e * .35) + o.e * 1.2);
     c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();
-    c.globalAlpha = o.e * (dark ? .7 : .6); c.fillStyle = accent; c.fill();
-    c.globalAlpha = Math.min(1, o.e * (dark ? .5 : 1.4)); c.stroke();
+    c.globalAlpha = o.e * (dark ? .45 : .35); c.fillStyle = accent; c.fill();
+    c.globalAlpha = Math.min(1, o.e * 2.2); c.shadowColor = accent; c.shadowBlur = (6 + o.e * 16) * DPR; c.stroke(); c.stroke(); c.shadowBlur = 0;   // the rim glows in the hovered wedge's own colour
     o.e *= fade; if (o.e < .015) LIT.delete(key);
   }
   c.globalAlpha = 1;
