@@ -62,6 +62,7 @@ const ICON = {
   on: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>',
   off: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
 };
+const NEXT = '<svg class="nxa" viewBox="0 0 40 24" aria-hidden="true"><path d="M4 5l7 7-7 7"/><path d="M16 5l7 7-7 7"/><path d="M28 5l7 7-7 7"/></svg>';   // three chevrons; two wait off to the left until hover
 const GLYPH = { // drawn on wedges that have no picture, 60-unit box centred on 0,0
   add: 'M0 -22V22M-22 0H22', page: 'M-10 -18L-26 0L-10 18M10 -18L26 0L10 18',
   drive: 'M-10 -24H10L30 10L20 28H-20L-30 10ZM-10 -24L10 10M-30 10H10M10 -24L-10 10', file: 'M-16 -26H6L18 -14V26H-16ZM6 -26V-14H18',
@@ -373,7 +374,7 @@ function renderPanel(n) {
     if (n.blurb) add(h('p', '', n.blurb));
     if (n.note) add(h('div', 'note', n.note));
     if (n.type === 'coll') { const m = h('div', 'meta'); [`${n.count} ${n.count === 1 ? 'item' : 'items'}`, n.dur ? fmtLong(n.dur) : '', fmtSize(n.size)].filter(Boolean).forEach(x => m.appendChild(h('span', '', x))); add(m); if (!n.items) add(h('div', 'file', n.id)); }
-    const act = h('div', 'actions'), b = h('button', 'pill primary', n.type === 'add' ? 'Add' : 'Open'); b.type = 'button'; b.addEventListener('click', () => activate(S.focus)); act.appendChild(b);
+    const act = h('div', 'actions'), b = h('button', 'pill primary nx'); b.innerHTML = `<span>${n.type === 'add' ? 'Add' : 'Open'}</span>` + NEXT; b.type = 'button'; b.addEventListener('click', () => activate(S.focus)); act.appendChild(b);
     if (n.type === 'drive') { if (!n.src.baked) act.appendChild(iconBtn('sync', 'Refresh from Drive', () => loadDrive(n.src, true))); act.appendChild(iconBtn('out', 'Open in Google Drive', () => window.open(`https://drive.google.com/drive/folders/${n.src.id}`, '_blank', 'noopener'))); }
     add(act); return;
   }
@@ -383,7 +384,7 @@ function renderPanel(n) {
   add(h('p', '', n.summary || (n.src === 'drive' ? 'No summary yet. Use the pen to add one.' : '')));
   tagRow(n.tags, panel);
   add(metaRow(n)); add(h('div', 'file', n.src === 'drive' ? n.file : n.path));
-  const act = h('div', 'actions'), b = h('button', 'pill primary'); b.type = 'button'; b.innerHTML = ICON.play + '<span>Play full</span>'; if (n.kind !== 'video' && n.kind !== 'drive-video') b.lastChild.textContent = 'Open full';
+  const act = h('div', 'actions'), b = h('button', 'pill primary nx'); b.type = 'button'; b.innerHTML = ICON.play + '<span>Play full</span>' + NEXT; if (n.kind !== 'video' && n.kind !== 'drive-video') b.querySelector('span').textContent = 'Open full';
   b.addEventListener('click', () => openTheatre(S.focus)); act.appendChild(b);
   if (!TEAM) act.appendChild(iconBtn('pen', 'Edit title, summary and tags', () => { S.edit = true; renderPanel(V.nodes[S.focus]); }));
   if (n.src === 'local' || TEAM) { const sb = iconBtn('star', stars.has(n.id) ? 'Remove star' : 'Star this clip', () => { const on = toggleStar(n); sb.classList.toggle('starred', on); sb.title = on ? 'Remove star' : 'Star this clip'; sb.setAttribute('aria-pressed', on); }); sb.classList.toggle('starred', stars.has(n.id)); sb.setAttribute('aria-pressed', stars.has(n.id)); act.appendChild(sb); }

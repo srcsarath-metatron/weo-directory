@@ -48,6 +48,20 @@ svg{display:block}
 .pill:active{transform:none;box-shadow:var(--nm-inset)}
 .pill.primary{background:var(--accent-ink);color:#fff;border-color:transparent;box-shadow:var(--nm-raised)}
 .pill.ghost{color:var(--ink-600)}
+/* primary action: on hover the pill leans, its shadow turns into a hard gold offset, and three chevrons run in and flash in turn */
+.pill.nx{transition:transform .32s var(--ease-portal),box-shadow .32s var(--ease-portal),background .28s}
+.pill.nx>*{transition:transform .32s var(--ease-portal)}
+.pill.nx .nxa{width:27px;height:16px;margin-left:2px;overflow:visible;stroke-width:3}
+.pill.nx .nxa path{transition:transform .42s var(--ease-portal),opacity .3s}
+.pill.nx .nxa path:nth-child(1){transform:translateX(-14px);opacity:0}
+.pill.nx .nxa path:nth-child(2){transform:translateX(-7px);opacity:0}
+.pill.nx:hover,.pill.nx:focus-visible{transform:skewX(-10deg) translate(-2px,-2px);box-shadow:6px 6px 0 var(--o-gold)}
+.pill.nx:hover>*,.pill.nx:focus-visible>*{transform:skewX(10deg)}
+.pill.nx:hover .nxa path,.pill.nx:focus-visible .nxa path{transform:none;opacity:1;animation:nxflash 1s infinite}
+.pill.nx:hover .nxa path:nth-child(2),.pill.nx:focus-visible .nxa path:nth-child(2){animation-delay:.16s}
+.pill.nx:hover .nxa path:nth-child(3),.pill.nx:focus-visible .nxa path:nth-child(3){animation-delay:.32s}
+.pill.nx:active{transform:skewX(-10deg);box-shadow:2px 2px 0 var(--o-gold)}
+@keyframes nxflash{0%,55%,100%{stroke:currentColor}22%{stroke:var(--o-gold)}}
 #filters{display:flex;gap:8px}
 .pill.tog{height:34px;padding:0 13px;font-size:12px;color:var(--ink-600)}
 .pill.tog[aria-pressed="true"]{background:var(--ink-900);color:var(--ice-1);border-color:transparent}
