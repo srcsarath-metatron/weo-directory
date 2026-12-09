@@ -151,7 +151,7 @@ function homeNodes() {
 /* ---------- state ---------- */
 const V = { level: 'home', nodes: [], parent: null, n: 0, step: 0, wrap: true, start: 0, A: 0, els: [] };
 const S = { focus: 0, f: .5, fT: .5, hover: false, hot: false, lift: 0, enter: 1, t0: 0, muted: LS.get('weo.muted', true), edit: false, homeFocus: 0, raf: 0 };
-const ring = $('#ring'), gW = $('#wedges'), glow = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'hoverGlow'; $('#wedges').before(p); return p; })(), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
+const ring = $('#ring'), gW = $('#wedges'), glow = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'hoverGlow'; $('#wedges').before(p); return p; })(), frameEl = (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'frame'; $('#wedges').after(p); return p; })(), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
 const wedgeVid = $('#wedgeVid'), lens = $('#lens'), lensVid = $('#lensVid'), lensGlyph = $('#lensGlyph'), panel = $('#panel');
 const WAVE_N = 72, waveEls = [];
 
@@ -229,7 +229,7 @@ document.querySelectorAll('#filters .tog').forEach(b => {
   if (TEAM) $('#filters [data-f="ship"]').hidden = true; }
 
 function build() {
-  gW.textContent = ''; V.els = [];
+  gW.textContent = ''; V.els = []; frameEl.setAttribute('d', '');
   V.nodes.forEach((n, i) => {
     const g = svg('g', { class: 'w' }, gW), o = { g };
     const cp = svg('clipPath', { id: 'cp' + i }, g); o.cp = svg('path', {}, cp);
@@ -237,7 +237,7 @@ function build() {
     o.blank = svg('path', { class: 'blank' }, g); o.gl = svg('path', { class: 'glyph', d: GLYPH[n.glyph || (n.kind === 'page' ? 'page' : 'file')] }, g);
     if (n.poster) { o.blank.style.display = 'none'; o.gl.style.display = 'none'; }
     o.veil = svg('path', { class: 'veil' }, g);
-    o.acc = svg('path', { class: 'accent' }, g); o.rim = svg('path', { class: 'rim' }, g);
+    o.acc = svg('path', { class: 'accent' }, g);
     o.band = svg('path', { class: 'band' }, g);
     o.lp = svg('path', { id: 'lp' + i, fill: 'none' }, g);
     const t = svg('text', {}, g); o.txt = t;
@@ -276,6 +276,13 @@ function placeWedgeVid(r1, a0, a1) {
   st.left = ((b[0] + 520) * k).toFixed(1) + 'px'; st.top = ((b[1] + 520) * k).toFixed(1) + 'px'; st.width = (b[2] * k).toFixed(1) + 'px'; st.height = (b[3] * k).toFixed(1) + 'px';
   st.clipPath = `path('M${P(r1, a0)}A${(r1 * k).toFixed(1)} ${(r1 * k).toFixed(1)} 0 ${L} 1 ${P(r1, a1)}L${P(r0, a1)}A${(r0 * k).toFixed(1)} ${(r0 * k).toFixed(1)} 0 ${L} 0 ${P(r0, a0)}Z')`;
 }
+// A frame stands just outside the selected wedge: two corner brackets at rest, which run along the edges and close up on hover.
+function drawFrame(r1, a0, a1) {
+  const fr = r1 + 9, ga = 7 / fr * 180 / Math.PI, A0 = a0 - ga, A1 = a1 + ga, t = S.lift, c = 20;
+  const half = (A1 - A0) * Math.PI / 180 * fr / 2, side = fr - R.img0 - 3;
+  const dl = Math.min(half, c + (half - c) * t) / fr * 180 / Math.PI, sl = Math.min(side, c + (side - c) * t);
+  frameEl.setAttribute('d', `M${pt(fr - sl, A0)}L${pt(fr, A0)}A${fr} ${fr} 0 0 1 ${pt(fr, A0 + dl)}M${pt(fr, A1 - dl)}A${fr} ${fr} 0 0 1 ${pt(fr, A1)}L${pt(fr - sl, A1)}`);
+}
 const easeOut = x => 1 - Math.pow(1 - x, 4);
 function draw() {
   const N = V.n; if (!N) return;
@@ -303,8 +310,7 @@ function draw() {
       o.gl.setAttribute('transform', `translate(${(rm * Math.sin(m)).toFixed(1)} ${(-rm * Math.cos(m)).toFixed(1)}) scale(${gk.toFixed(2)})`);
     }
     o.acc.setAttribute('d', sector(R.img0, R.acc1 + 5 * k, a0, a1));
-    o.rim.setAttribute('d', sector(r1 + 5, r1 + 12, a0, a1)); o.rim.style.opacity = k > .02 ? k.toFixed(2) : 0;
-    if (i === S.focus) { glow.setAttribute('d', sector(R.img0 - 6, r1 + 16, a0 - 1, a1 + 1)); glow.style.opacity = (S.lift * .6).toFixed(2); if (wedgeVid.classList.contains('on')) placeWedgeVid(r1, a0, a1); }
+    if (i === S.focus) { glow.setAttribute('d', sector(R.img0 - 6, r1 + 16, a0 - 1, a1 + 1)); glow.style.opacity = (S.lift * .6).toFixed(2); if (wedgeVid.classList.contains('on')) placeWedgeVid(r1, a0, a1); drawFrame(r1, a0, a1); }
     o.band.setAttribute('d', sector(R.band0, R.band1, a0, a1));
     const mid = (((a0 + a1) / 2) % 360 + 360) % 360, low = !ARC && mid > 90 && mid < 270;
     o.lp.setAttribute('d', arc(low ? 311 : 299, a0, a1, low));
