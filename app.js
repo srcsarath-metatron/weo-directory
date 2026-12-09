@@ -219,6 +219,13 @@ function build() {
   });
 }
 
+/* ---------- phones: the dial becomes an arc on the right edge ---------- */
+// The circle's centre sits off-screen to the right; the focused wedge is always turned to nine o'clock,
+// later clips run downwards, and a vertical drag turns the arc.
+const mqArc = matchMedia('(max-width: 700px) and (orientation: portrait)'); let ARC = mqArc.matches;
+document.body.classList.toggle('arc', ARC);
+mqArc.addEventListener('change', () => { ARC = mqArc.matches; document.body.classList.toggle('arc', ARC); S.hover = false; S.fT = Math.max(0, S.focus) + .5; kick(); });
+
 /* ---------- per-frame layout: a fisheye that follows the pointer ---------- */
 function kick() { if (!S.raf) S.raf = requestAnimationFrame(frame); }
 function frame(ts) {
@@ -243,9 +250,10 @@ function draw() {
   const total = N * V.step, fi = clamp(Math.floor(S.f), 0, N - 1);
   let P = 0; for (let j = 0; j < fi; j++) P += w[j] / W * total;
   P += (S.f - fi) * w[fi] / W * total;
-  let a = V.start + S.f * V.step - P;
+  let a = V.start + S.f * V.step - P, rel = -P;
   for (let i = 0; i < N; i++) {
-    const o = V.els[i], wd = w[i] / W * total, gap = Math.min(.45, wd * .08), a0 = a + gap, a1 = a + wd - gap; a += wd;
+    const o = V.els[i], wd = w[i] / W * total, gap = Math.min(.45, wd * .08), s0 = ARC ? 270 - rel - wd : a, a0 = s0 + gap, a1 = s0 + wd - gap; a += wd; rel += wd;
+    o.a0 = s0; o.wd = wd;
     const p = S.enter >= 1 ? 1 : easeOut(clamp(S.enter * 1.7 - i / N * .7, 0, 1));
     const r1 = R.img0 + (R.img1 - R.img0) * p;
     const d = sector(R.img0, r1, a0, a1);
@@ -259,7 +267,7 @@ function draw() {
     }
     o.acc.setAttribute('d', sector(R.img0, R.acc1, a0, a1));
     o.band.setAttribute('d', sector(R.band0, R.band1, a0, a1));
-    const mid = (((a0 + a1) / 2) % 360 + 360) % 360, low = mid > 90 && mid < 270;
+    const mid = (((a0 + a1) / 2) % 360 + 360) % 360, low = !ARC && mid > 90 && mid < 270;
     o.lp.setAttribute('d', arc(low ? 311 : 299, a0, a1, low));
     const room = (a1 - a0) * Math.PI / 180 * 305, need = o.label.length * 10.6 + 8;
     o.txt.style.opacity = room > need ? 1 : 0;
@@ -382,11 +390,13 @@ function polar(e) {
   return { r: Math.hypot(x, y), a: Math.atan2(x, -y) * 180 / Math.PI };
 }
 function fAt(a) {
+  if (ARC) { for (let i = 0; i < V.n; i++) { const o = V.els[i], d = (((a - o.a0) % 360) + 360) % 360; if (d < o.wd) return i + .5; } return -1; }
   const total = V.n * V.step; let rel = a - V.start;
   if (V.wrap) rel = ((rel % 360) + 360) % 360; else rel = ((a - (V.start + total / 2) + 900) % 360) - 180 + total / 2;
   const f = rel / V.step; return f >= 0 && f < V.n ? f : -1;
 }
 ring.addEventListener('pointermove', e => {
+  if (ARC) return;
   const p = polar(e), inRing = p.r > R.band0 - 6 && p.r < R.img1 + 8, f = inRing ? fAt(p.a) : -1;
   ring.classList.toggle('hot', f >= 0);
   if (f >= 0) { S.hover = true; S.fT = f; focusOn(Math.floor(f)); kick(); }
@@ -395,9 +405,17 @@ ring.addEventListener('pointermove', e => {
 ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
 // Touch: dragging round the ring scrubs through it; a tap focuses a wedge, a second tap (or the centre) opens it.
 const T = { on: false, x: 0, y: 0, drag: false, focus: -1 };
-ring.addEventListener('pointerdown', e => { T.on = e.pointerType === 'touch'; if (T.on) { T.x = e.clientX; T.y = e.clientY; T.drag = false; T.focus = S.focus; try { ring.setPointerCapture(e.pointerId); } catch {} } });
-ring.addEventListener('pointermove', e => { if (T.on && Math.hypot(e.clientX - T.x, e.clientY - T.y) > 10) T.drag = true; });
-const touchEnd = e => { if (e.pointerType !== 'touch') return; ring.classList.remove('hot'); S.hover = false; S.fT = S.focus + .5; kick(); };
+ring.addEventListener('pointerdown', e => { T.on = ARC || e.pointerType === 'touch'; T.down = true; if (T.on) { T.x = e.clientX; T.y = e.clientY; T.drag = false; T.focus = S.focus; T.f0 = S.focus + .5; try { ring.setPointerCapture(e.pointerId); } catch {} } });
+ring.addEventListener('pointermove', e => {
+  if (!T.on || !T.down) return;
+  if (Math.hypot(e.clientX - T.x, e.clientY - T.y) > 10) T.drag = true;
+  if (ARC && T.drag && V.n > 1) {          // turn the arc: one clip per wedge-height of finger travel
+    const px = Math.max(34, V.step * Math.PI / 180 * ring.getBoundingClientRect().width * .4), N = V.n;
+    let f = T.f0 - (e.clientY - T.y) / px; f = V.wrap ? ((f % N) + N) % N : clamp(f, .01, N - .01);
+    S.hover = true; S.fT = f; focusOn(Math.floor(f)); kick();
+  }
+});
+const touchEnd = e => { T.down = false; if (!ARC && e.pointerType !== 'touch') return; ring.classList.remove('hot'); S.hover = false; S.fT = S.focus + .5; kick(); };
 ring.addEventListener('pointerup', touchEnd); ring.addEventListener('pointercancel', touchEnd);
 ring.addEventListener('click', e => {
   if (T.on && T.drag) return;
