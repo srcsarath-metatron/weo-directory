@@ -162,7 +162,7 @@ const WAVE_N = 72, waveEls = [];
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 16; i++) {
     const s = 18 + rnd() * 34, x = rnd() * W, y = rnd() * H, up = rnd() > .5 ? 1 : -1;
-    svg('path', { d: `M${x} ${y - s * .58 * up}L${x + s / 2} ${y + s * .29 * up}L${x - s / 2} ${y + s * .29 * up}Z`, opacity: (.25 + rnd() * .45).toFixed(2) }, g);
+    svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (s * .42).toFixed(1), opacity: (.25 + rnd() * .45 + up * 0).toFixed(2) }, g);
   }
   const c = [...new Set(ITEMS.map(x => x.folder))], tot = ITEMS.reduce((a, x) => a + x.size, 0), dur = ITEMS.reduce((a, x) => a + (x.dur || 0), 0);
   $('#readout').innerHTML =
@@ -497,19 +497,25 @@ let qT = 0;
 $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => search(v), 220); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
-// Every cell of the background triangle grid near the mouse lights and fades.
-const lit = $('#bgLit'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 16, TH = 13.856, LR = 84; let litRaf = 0, litT = 0;
-function litSize() { const d = Math.min(2, devicePixelRatio || 1); lit.width = lit.clientWidth * d; lit.height = lit.clientHeight * d; litCtx.setTransform(d, 0, 0, d, 0, 0); }
+// The background is a close-packed field of dots, each with its own size. Dots near the mouse rise off the page and take the accent colour.
+const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 16, TH = 13.856, LR = 84; let litRaf = 0, litT = 0;
+const dotR = (r, i) => { let h = Math.imul(r, 73856093) ^ Math.imul(i, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const t = (h >>> 0) % 1000 / 1000; return .9 + t * t * 5; };
+function litSize() {
+  const d = Math.min(2, devicePixelRatio || 1), w = lit.clientWidth, hh = lit.clientHeight;
+  for (const cv of [lit, dots]) { cv.width = w * d; cv.height = hh * d; cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
+  const c = dots.getContext('2d'); c.fillStyle = '#fff'; c.beginPath();
+  for (let r = 0; r * TH < hh + TH; r++) for (let i = 0, off = r & 1 ? TW / 2 : 0; i * TW < w + TW; i++) { const x = i * TW + off, y = r * TH; c.moveTo(x + dotR(r, i), y); c.arc(x, y, dotR(r, i), 0, 6.2832); }
+  c.fill();
+}
 litSize(); addEventListener('resize', litSize);
 function litAt(cx, cy) {
   const x = cx + 24 + (cx / innerWidth - .5) * 12, y = cy + 24 + (cy / innerHeight - .5) * 12;   // into the background's own space (it drifts against the pointer)
-  for (let r = Math.floor((y - LR) / TH); r <= Math.floor((y + LR) / TH); r++) {
+  for (let r = Math.max(0, Math.floor((y - LR) / TH)); r <= Math.ceil((y + LR) / TH); r++) {
     const off = r & 1 ? TW / 2 : 0;
-    for (let i = Math.floor((x - LR) / TW) - 1; i <= Math.floor((x + LR) / TW) + 1; i++) for (let up = 0; up < 2; up++) {
-      const ax = TW * i + off + (up ? TW / 2 : 0), mx = ax + TW / 2, my = r * TH + TH * (up ? 2 / 3 : 1 / 3);   // a = left corner of the flat edge
-      const d = Math.hypot(mx - x, my - y); if (d > LR) continue;
-      const k = Math.pow(1 - d / LR, 1.6), key = r + ',' + i + ',' + up, o = LIT.get(key);
-      if (!o) LIT.set(key, { e: k, ax, r, up }); else if (k > o.e) o.e = k;
+    for (let i = Math.max(0, Math.floor((x - LR) / TW) - 1); i <= Math.ceil((x + LR) / TW); i++) {
+      const px = i * TW + off, py = r * TH, d = Math.hypot(px - x, py - y); if (d > LR) continue;
+      const k = Math.pow(1 - d / LR, 1.6), key = r + ',' + i, o = LIT.get(key);
+      if (!o) LIT.set(key, { e: k, x: px, y: py, rad: dotR(r, i) }); else if (k > o.e) o.e = k;
     }
   }
   if (!litRaf) { litT = 0; litRaf = requestAnimationFrame(litDraw); }
@@ -518,18 +524,14 @@ function litDraw(ts) {
   litRaf = 0; const dt = litT ? Math.min(64, ts - litT) : 16; litT = ts;
   const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.93, dt / 16);
   c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
-  c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = '#fff'; c.lineWidth = 1;
-  // Each lit cell is a small tile raised off the grid: a soft shadow where it was, the tile itself up and to the left, slightly larger.
-  const tri = (o, ox, oy, sc) => { const y0 = o.r * TH, y1 = y0 + TH, mx = o.ax + TW / 2, my = y0 + TH * (o.up ? 2 / 3 : 1 / 3), P = (x, y) => [mx + (x - mx) * sc + ox, my + (y - my) * sc + oy];
-    const p = o.up ? [P(o.ax, y1), P(o.ax + TW, y1), P(mx, y0)] : [P(o.ax, y0), P(o.ax + TW, y0), P(mx, y1)];
-    c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.lineTo(p[2][0], p[2][1]); c.closePath(); };
-  const accent = c.fillStyle;
-  c.fillStyle = dark ? '#000' : '#5b6b8f';
-  for (const o of LIT.values()) { tri(o, o.e * 3, o.e * 5, 1); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
-  for (const [key, o] of LIT) {
-    tri(o, -o.e * 2, -o.e * 4.5, 1 + o.e * .1);
-    c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();       // the tile's own face
-    c.globalAlpha = o.e * (dark ? .55 : .5); c.fillStyle = accent; c.fill();                              // tinted by the collection colour
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = '#fff'; c.lineWidth = 1;
+  const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
+  c.fillStyle = dark ? '#000' : '#5b6b8f';       // shadows first, where each dot was
+  for (const o of LIT.values()) { disc(o.x + o.e * 3, o.y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
+  for (const [key, o] of LIT) {                   // then the dot itself, up and to the left, a little larger
+    disc(o.x - o.e * 2, o.y - o.e * 4.5, o.rad * (1 + o.e * .35) + o.e * 1.2);
+    c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();
+    c.globalAlpha = o.e * (dark ? .7 : .6); c.fillStyle = accent; c.fill();
     c.globalAlpha = Math.min(1, o.e * (dark ? .5 : 1.4)); c.stroke();
     o.e *= fade; if (o.e < .015) LIT.delete(key);
   }

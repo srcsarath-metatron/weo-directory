@@ -9,6 +9,7 @@
 <body>
 
 <div id="bg" aria-hidden="true">
+  <canvas id="bgDots"></canvas>
   <svg width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
     <defs>
       <pattern id="tri" width="16" height="27.712" patternUnits="userSpaceOnUse">
@@ -20,7 +21,6 @@
         <stop offset="1" stop-color="#fff" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    <rect width="100%" height="100%" fill="url(#tri)" opacity=".62"/>
     <rect width="100%" height="100%" fill="url(#bgGlow)"/>
     <g id="bgTris" fill="#fff"></g>
   </svg>
