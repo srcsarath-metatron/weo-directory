@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeO Directory</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div id="bg" aria-hidden="true">
+  <svg width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <pattern id="tri" width="64" height="110.85" patternUnits="userSpaceOnUse">
+        <path d="M0 0H64M0 55.43H64M0 0L32 55.43L0 110.85M64 0L32 55.43L64 110.85" fill="none" stroke="#fff" stroke-width="1"/>
+      </pattern>
+      <radialGradient id="bgGlow" cx="50%" cy="46%" r="62%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
+        <stop offset=".55" stop-color="#fff" stop-opacity=".28"/>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#tri)" opacity=".62"/>
+    <rect width="100%" height="100%" fill="url(#bgGlow)"/>
+    <g id="bgTris" fill="#fff"></g>
+  </svg>
+</div>
+
+<header id="top">
+  <div class="lockup"><img class="logo" src="assets/weo-logo-black.png" alt="WeO" width="530" height="290"><span class="lab">Directory</span></div>
+  <button id="back" class="pill ghost" hidden><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg><span>Collections</span></button>
+  <div class="grow"></div>
+  <div id="filters" role="group" aria-label="Filters">
+    <button class="pill tog" type="button" data-f="ratio" data-v="9:16" aria-pressed="false" title="Vertical clips only">9:16</button>
+    <button class="pill tog" type="button" data-f="ratio" data-v="16:9" aria-pressed="false" title="Landscape clips only">16:9</button>
+    <button class="pill tog" type="button" data-f="sound" aria-pressed="false" title="Clips with an audio track only">Sound</button>
+    <button class="pill tog" type="button" data-f="ship" aria-pressed="false" title="Hide proxies, duplicates, superseded and pending re-renders">Ship-ready</button>
+  </div>
+  <label id="search" class="pill field" title="Search every clip  ( / )">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <input id="q" type="search" placeholder="Search" autocomplete="off" spellcheck="false" aria-label="Search clips">
+  </label>
+  <button id="srcBtn" class="ib" title="Google Drive sources" aria-label="Google Drive sources">
+    <svg viewBox="0 0 24 24"><path d="M9 4h6l6 10.5-3 5.5H6l-3-5.5z"/><path d="M9 4l6 10.5M3 14.5h12M15 4L9 14.5"/></svg>
+  </button>
+</header>
+
+<aside id="readout" aria-hidden="true"></aside>
+
+<main id="stage">
+  <div id="dial">
+    <svg id="ring" viewBox="-520 -520 1040 1040" role="application" aria-label="Collections dial">
+      <defs>
+        <radialGradient id="coreFill" cx="42%" cy="34%" r="78%">
+          <stop offset="0" stop-color="#ffffff"/><stop offset=".62" stop-color="#f1f4f9"/><stop offset="1" stop-color="#dfe6f0"/>
+        </radialGradient>
+        <linearGradient id="blank" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f6f8fb"/><stop offset="1" stop-color="#dbe3ee"/>
+        </linearGradient>
+        <filter id="coreShadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="10" dy="14" stdDeviation="16" flood-color="#8c9bbb" flood-opacity=".42"/>
+          <feDropShadow dx="-8" dy="-8" stdDeviation="12" flood-color="#ffffff" flood-opacity=".95"/>
+        </filter>
+      </defs>
+      <g id="base">
+        <circle r="514" fill="none" stroke="#fff" stroke-width="1.5" opacity=".9"/>
+        <circle r="415" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="170"/>
+        <circle r="305" fill="none" stroke="#6b7488" stroke-opacity=".2" stroke-width="42"/>
+      </g>
+      <g id="wedges"></g>
+      <g id="coreDeco">
+        <circle r="272" fill="none" stroke="#fff" stroke-width="8"/>
+        <circle r="262" fill="url(#coreFill)" filter="url(#coreShadow)"/>
+        <g class="spin slow"><circle r="247" fill="none" stroke="#97a1b6" stroke-width="2.4" stroke-dasharray="0.1 9.6" stroke-linecap="round"/></g>
+        <g class="spin rev"><circle r="222" fill="none" stroke="#97a1b6" stroke-opacity=".55" stroke-width="7" stroke-dasharray="1.2 10.42"/></g>
+        <circle id="ripple" r="262" fill="none" stroke-width="3"/>
+      </g>
+      <g id="wave"></g>
+    </svg>
+
+    <div id="core" tabindex="-1">
+      <div id="eyebrow" class="eyebrow"></div>
+      <div id="lens"><video id="lensVid" muted loop playsinline preload="none"></video><div id="lensGlyph"></div></div>
+      <div id="plate"><div id="name"></div><div id="sub"></div></div>
+      <button id="mute" class="ib sm" title="Preview sound  ( M )" aria-label="Toggle preview sound"></button>
+    </div>
+  </div>
+</main>
+
+<aside id="panel" aria-live="polite"></aside>
+
+<div id="theatre" hidden>
+  <div id="thStage"></div>
+  <aside id="thInfo"></aside>
+  <button class="ib dark nav prev" id="thPrev" title="Previous  ( ← )" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
+  <button class="ib dark nav next" id="thNext" title="Next  ( → )" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button>
+  <button class="ib dark" id="thClose" title="Close  ( Esc )" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
+<div id="sheet" hidden>
+  <form class="card" id="sheetCard" autocomplete="off">
+    <div class="eyebrow">Sources</div>
+    <h2>Google Drive</h2>
+    <label class="fl"><span>Folder link</span><input id="dLink" class="inp" placeholder="https://drive.google.com/drive/folders/…" required></label>
+    <label class="fl"><span>Name</span><input id="dName" class="inp" placeholder="Optional"></label>
+    <label class="fl"><span>API key <i class="q" title="A Google Cloud API key with the Drive API enabled lets the directory list the folder and put each file on the dial. Without one, the folder still opens here in Google's own grid view.">?</i></span><input id="dKey" class="inp" placeholder="Optional"></label>
+    <div id="dErr" class="err" role="alert"></div>
+    <div class="row"><button class="pill primary" type="submit">Add folder</button><button class="pill ghost" type="button" id="dClose">Close</button></div>
+    <ul id="dList"></ul>
+    <p class="fine">The folder must be shared as “Anyone with the link”. Links, keys and notes stay in this browser.</p>
+  </form>
+</div>
+
+<script src="catalog.js"></script>
+<script src="team-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

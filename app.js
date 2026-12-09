@@ -1,0 +1,542 @@
+/* WeO Directory — dial engine. No dependencies; runs from file:// */
+(() => {
+'use strict';
+
+const CAT = window.WEO_CATALOG || { collections: [], items: [], generated: '' };
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (s, r = document) => r.querySelector(s);
+const svg = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const LS = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- geometry (degrees, clockwise from 12 o'clock) ---------- */
+const R = { core: 262, band0: 284, band1: 326, img0: 331, img1: 500, acc1: 340, wave: 232 };
+const pt = (r, a) => { const t = a * Math.PI / 180; return (r * Math.sin(t)).toFixed(1) + ' ' + (-r * Math.cos(t)).toFixed(1); };
+function sector(r0, r1, a0, a1) {
+  const L = a1 - a0 > 180 ? 1 : 0;
+  return `M${pt(r1, a0)}A${r1} ${r1} 0 ${L} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${L} 0 ${pt(r0, a0)}Z`;
+}
+function arc(r, a0, a1, ccw) {
+  return ccw ? `M${pt(r, a1)}A${r} ${r} 0 0 0 ${pt(r, a0)}` : `M${pt(r, a0)}A${r} ${r} 0 0 1 ${pt(r, a1)}`;
+}
+function bbox(r0, r1, a0, a1) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const n = Math.max(2, Math.ceil((a1 - a0) / 6));
+  for (let i = 0; i <= n; i++) {
+    const t = (a0 + (a1 - a0) * i / n) * Math.PI / 180, s = Math.sin(t), c = -Math.cos(t);
+    for (const r of [r0, r1]) { const x = r * s, y = r * c; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
+/* ---------- formatting ---------- */
+const fmtDur = s => s == null ? '' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const fmtLong = s => s >= 90 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s';
+const fmtSize = b => !b ? '' : b >= 1e9 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+const pad2 = n => String(n).padStart(2, '0');
+
+/* ---------- icons ---------- */
+const ICON = {
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  page: '<svg viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
+  drive: '<svg viewBox="0 0 24 24"><path d="M9 4h6l6 10.5-3 5.5H6l-3-5.5z"/><path d="M9 4l6 10.5M3 14.5h12M15 4L9 14.5"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 016.5 5H15"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  out: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  sync: '<svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 00-14.5 2M5 16a8 8 0 0014.5-2M19 4v4h-4M5 20v-4h4"/></svg>',
+  on: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>',
+  off: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
+};
+const GLYPH = { // drawn on wedges that have no picture, 60-unit box centred on 0,0
+  add: 'M0 -22V22M-22 0H22', page: 'M-10 -18L-26 0L-10 18M10 -18L26 0L10 18',
+  drive: 'M-10 -24H10L30 10L20 28H-20L-30 10ZM-10 -24L10 10M-30 10H10M10 -24L-10 10', file: 'M-16 -26H6L18 -14V26H-16ZM6 -26V-14H18',
+};
+
+/* ---------- data ---------- */
+let notes = LS.get('weo.notes', {});          // id -> {t,s,g}  (your own edits, per browser)
+const TEAM = window.WEO_TEAM || null;          // team site: {folder, key}. No local files; every clip streams from Drive.
+let FRESH = [];                                // team site: files on Drive that the catalog does not know yet
+const BAKED = TEAM ? [] : window.WEO_SOURCES || [];        // folders listed at build time (drive-sources.js), no key needed
+let sources = TEAM ? [] : BAKED.concat(LS.get('weo.drive', []).filter(s => !BAKED.some(b => b.id === s.id)));   // [{id,name,items?,err?,baked?}]
+const saveSources = () => LS.set('weo.drive', sources.filter(s => !s.baked));
+let driveKey = LS.get('weo.driveKey', '');
+const collById = Object.fromEntries(CAT.collections.map(c => [c.id, c]));
+
+const DRIVE_OF = {};                           // local path -> Drive file id, from the baked listing
+BAKED.forEach(s => s.items.forEach(f => { if (f.path && !DRIVE_OF[f.path]) DRIVE_OF[f.path] = f.id; }));
+const driveLink = id => `https://drive.google.com/file/d/${id}/view?usp=sharing`;
+function localNode(it) {
+  const c = collById[it.folder] || {};
+  return { type: 'item', src: 'local', id: it.id, kind: it.kind, title: it.title, summary: it.summary, tags: it.tags || [],
+    file: it.file, path: it.path, url: '../' + enc(it.path), poster: it.poster ? enc(it.poster) : '', dur: it.dur, w: it.w, h: it.h,
+    ratio: it.ratio || (/9x16/.test(it.file) ? '9:16' : '16:9'), size: it.size, date: it.mtime, audio: it.audio, wave: it.wave,
+    color: c.color, ink: c.ink, coll: c.label || it.folder, folder: it.folder, driveId: it.driveId || DRIVE_OF[it.path] || '',
+    ...(TEAM && { kind: it.kind === 'video' ? 'drive-video' : 'drive-file', url: `https://drive.google.com/file/d/${it.driveId}/preview` }) };
+}
+const ITEMS = CAT.items.map(localNode), byPath = Object.fromEntries(ITEMS.map(x => [x.path, x]));
+// A Drive file that is a copy of a local clip plays the local file; Drive stays the place to share it from.
+const driveItem = (f, src) => byPath[f.path] ? { ...byPath[f.path], driveId: f.id, coll: src.name + ' · ' + byPath[f.path].coll } : driveNode(f, src);
+
+/* ---------- filters ---------- */
+const F = LS.get('weo.filters', { ratio: '', sound: false, ship: false });
+const HOUSEKEEPING = /^(09|10|11|12)-/;
+const filtering = () => !!(F.ratio || F.sound || F.ship);
+const pass = n => (!F.ratio || n.ratio === F.ratio) && (!F.sound || n.audio === true) && (!F.ship || !HOUSEKEEPING.test(n.folder));
+function withNotes(n) { const o = notes[n.id]; return o ? { ...n, title: o.t || n.title, summary: o.s != null ? o.s : n.summary, tags: o.g || n.tags, edited: true } : n; }
+
+function driveNode(f, src) {
+  const mt = f.mimeType || '', vid = mt.startsWith('video/'), img = mt.startsWith('image/');
+  const vm = f.videoMediaMetadata || {}, im = f.imageMediaMetadata || {};
+  const w = +vm.width || +im.width || +f.w || 0, hh = +vm.height || +im.height || +f.h || 0, c = collById[f.folder] || {};
+  return { type: 'item', src: 'drive', id: 'drive:' + f.id, driveId: f.id, kind: vid ? 'drive-video' : img ? 'drive-image' : 'drive-file',
+    title: f.title || (f.name || 'Untitled').replace(/\.[a-z0-9]{2,5}$/i, ''), summary: f.summary || f.description || '', tags: f.tags || [vid ? 'video' : img ? 'image' : (mt.split('/').pop() || 'file')],
+    file: f.name, path: f.name, url: `https://drive.google.com/file/d/${f.id}/preview`, link: `https://drive.google.com/file/d/${f.id}/view`,
+    poster: f.poster ? enc(f.poster) : f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+$/, '=s640') : vid || img || f.hasThumbnail ? `https://drive.google.com/thumbnail?id=${f.id}&sz=w640` : '',
+    dur: vm.durationMillis ? vm.durationMillis / 1000 : f.dur != null ? f.dur : null, w, h: hh, ratio: w && hh ? (w > hh ? '16:9' : w < hh ? '9:16' : '1:1') : '',
+    size: +f.size || 0, date: (f.modifiedTime || '').slice(0, 10), color: c.color || '#3A95F2', ink: c.ink || '#2C6FBF', coll: src.name + (c.label ? ' · ' + c.label : ''), folder: 'Google Drive' };
+}
+
+function homeNodes() {
+  const out = CAT.collections.map(c => {
+    const mine = ITEMS.filter(x => x.folder === c.id && pass(x)), pick = mine.filter(x => x.poster);
+    return mine.length && { type: 'coll', id: c.id, label: c.label, color: c.color, ink: c.ink, blurb: c.blurb, note: c.note,
+      count: mine.length, size: mine.reduce((s, x) => s + x.size, 0), dur: Math.round(mine.reduce((s, x) => s + (x.dur || 0), 0)),
+      poster: pick.length ? pick[Math.floor(pick.length * .38)].poster : '', glyph: pick.length ? '' : 'page' };
+  }).filter(Boolean);
+  out.forEach((n, i) => { n.n = i + 1; n.total = out.length; });
+  sources.forEach(s => out.push({ type: 'drive', id: 'src:' + s.id, label: s.name, color: '#3A95F2', ink: '#2C6FBF', src: s, glyph: 'drive',
+    poster: s.items && s.items.length ? (driveItem(s.items[0], s).poster) : '', count: s.items ? s.items.filter(f => pass(driveItem(f, s))).length : null,
+    blurb: s.err || (s.baked ? `Your Drive folder, as listed on ${s.listed}. Sorted into the same collections as the local library.` : s.items ? 'A Google Drive folder, listed live.' : driveKey ? 'A Google Drive folder.' : 'A Google Drive folder. Opens in Google’s own grid until an API key is added.') }));
+  if (FRESH.length) { const its = FRESH.filter(pass); if (its.length) out.push({ type: 'coll', id: 'fresh', label: 'New', color: '#FF5A2C', ink: '#C2410C', of: 'Google Drive', n: 1, total: 1, items: its, count: its.length,
+    size: its.reduce((s, x) => s + x.size, 0), dur: Math.round(its.reduce((s, x) => s + (x.dur || 0), 0)), poster: its[0].poster, glyph: 'drive',
+    blurb: 'Added to the Drive folder since this page was last built. Titles come from the file names; summaries from each file’s description in Drive.' }); }
+  if (TEAM) return out;
+  out.push({ type: 'add', id: 'add', label: 'Drive', color: '#3A95F2', ink: '#2C6FBF', glyph: 'add', blurb: 'Bring a Google Drive folder onto the dial.' });
+  return out;
+}
+
+/* ---------- state ---------- */
+const V = { level: 'home', nodes: [], parent: null, n: 0, step: 0, wrap: true, start: 0, A: 0, els: [] };
+const S = { focus: 0, f: .5, fT: .5, hover: false, enter: 1, t0: 0, muted: LS.get('weo.muted', true), edit: false, homeFocus: 0, raf: 0 };
+const ring = $('#ring'), gW = $('#wedges'), gWave = $('#wave'), dial = $('#dial'), core = $('#core');
+const lens = $('#lens'), lensVid = $('#lensVid'), lensGlyph = $('#lensGlyph'), panel = $('#panel');
+const WAVE_N = 72, waveEls = [];
+
+/* ---------- static decoration ---------- */
+(function deco() {
+  for (let i = 0; i < WAVE_N; i++) waveEls.push(svg('line', {}, gWave));
+  setWave(null);
+  const g = $('#bgTris'), W = innerWidth + 48, H = innerHeight + 48; let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 16; i++) {
+    const s = 18 + rnd() * 34, x = rnd() * W, y = rnd() * H, up = rnd() > .5 ? 1 : -1;
+    svg('path', { d: `M${x} ${y - s * .58 * up}L${x + s / 2} ${y + s * .29 * up}L${x - s / 2} ${y + s * .29 * up}Z`, opacity: (.25 + rnd() * .45).toFixed(2) }, g);
+  }
+  const c = CAT.collections, tot = c.reduce((a, x) => a + x.size, 0), dur = c.reduce((a, x) => a + x.dur, 0);
+  $('#readout').innerHTML =
+    `<b>// Library</b><br>${c.length} collections · ${CAT.items.length} items<br>${Math.round(dur / 60)} min · ${fmtSize(tot)}<br>Scanned ${(CAT.generated || '').slice(0, 10)}<hr>` +
+    `<span class="k">←→</span>Turn<br><span class="k">↵</span>Open<br><span class="k">Esc</span>Back<br><span class="k">/</span>Search`;
+})();
+
+function setWave(wave, played) {
+  const a0 = 118, a1 = 242;
+  for (let i = 0; i < WAVE_N; i++) {
+    const a = a1 - (a1 - a0) * (i + .5) / WAVE_N;           // reads left to right along the bottom
+    const v = wave ? 3 + wave[i] / 99 * 20 : 1.5;
+    const t = a * Math.PI / 180, s = Math.sin(t), c = -Math.cos(t), e = waveEls[i];
+    e.setAttribute('x1', (R.wave * s).toFixed(1)); e.setAttribute('y1', (R.wave * c).toFixed(1));
+    e.setAttribute('x2', ((R.wave + v) * s).toFixed(1)); e.setAttribute('y2', ((R.wave + v) * c).toFixed(1));
+    e.classList.toggle('p', !!wave && played != null && i / WAVE_N < played);
+  }
+}
+function setPlayed(p) { for (let i = 0; i < WAVE_N; i++) waveEls[i].classList.toggle('p', i / WAVE_N < p); }
+
+/* ---------- views ---------- */
+function setView(level, nodes, parent, focus = 0) {
+  V.level = level; V.nodes = nodes; V.parent = parent; V.n = nodes.length;
+  const N = Math.max(1, V.n);
+  V.step = Math.min(40, 360 / N); V.wrap = N * V.step > 359.9; V.start = V.wrap ? -V.step / 2 : -N * V.step / 2;
+  const total = N * V.step, target = clamp(Math.max(V.step * 1.22, 27), 0, 48), c = 2.88;
+  V.A = N < 2 ? 0 : clamp((target * N / total - 1) / Math.max(.2, 1 - target * c / total), 0, 3.2);
+  build();
+  S.focus = -1; S.hover = false; S.edit = false;
+  S.f = S.fT = clamp(focus, 0, N - 1) + .5; S.enter = REDUCED ? 1 : 0; S.t0 = 0;
+  document.body.classList.toggle('list', level === 'list');
+  $('#back').hidden = level === 'home';
+  focusOn(clamp(focus, 0, N - 1), true);
+  const rp = $('#ripple'); rp.classList.remove('go'); void rp.getBBox(); rp.classList.add('go');
+  kick();
+}
+function goHome() {
+  $('#q').value = '';
+  setView('home', homeNodes(), null, S.homeFocus);
+}
+function openList(nodes, parent) {
+  V.all = nodes; const shown = nodes.filter(pass).map(withNotes);
+  if (shown.length) return setView('list', shown, parent, 0);
+  emptyList(parent, 'Nothing here with these filters', `Clear a filter to see the ${nodes.length} ${nodes.length === 1 ? 'clip' : 'clips'} in ${parent.label}.`);
+}
+function emptyList(parent, title, hint) {
+  setView('list', [], parent); document.body.classList.remove('vid'); lens.style.backgroundImage = 'none'; lensGlyph.innerHTML = '';
+  $('#eyebrow').textContent = parent.label; $('#name').textContent = 'Nothing found'; panel.textContent = '';
+  panel.appendChild(h('div', 'eyebrow', parent.label)); panel.appendChild(h('h1', '', title)); panel.appendChild(h('p', '', hint));
+}
+function refilter() { if (V.level === 'home') goHome(); else if (V.level === 'groups') V.regroup(); else if (V.parent.search) search($('#q').value); else openList(V.all, V.parent); }
+document.querySelectorAll('#filters .tog').forEach(b => {
+  const k = b.dataset.f, v = b.dataset.v, on = () => k === 'ratio' ? F.ratio === v : F[k];
+  const paint = () => b.setAttribute('aria-pressed', on());
+  b.addEventListener('click', () => { if (k === 'ratio') F.ratio = on() ? '' : v; else F[k] = !F[k]; LS.set('weo.filters', F); document.querySelectorAll('#filters .tog').forEach(x => x.dispatchEvent(new Event('paint'))); S.homeFocus = 0; refilter(); });
+  b.addEventListener('paint', paint); paint();
+});
+
+function build() {
+  gW.textContent = ''; V.els = [];
+  V.nodes.forEach((n, i) => {
+    const g = svg('g', { class: 'w' }, gW), o = { g };
+    const cp = svg('clipPath', { id: 'cp' + i }, g); o.cp = svg('path', {}, cp);
+    if (n.poster) { o.img = svg('image', { href: n.poster, 'clip-path': `url(#cp${i})`, preserveAspectRatio: 'xMidYMid slice' }, g); o.img.addEventListener('error', () => { o.img.remove(); o.img = null; o.blank.style.display = ''; o.gl.style.display = ''; }); }
+    o.blank = svg('path', { class: 'blank' }, g); o.gl = svg('path', { class: 'glyph', d: GLYPH[n.glyph || (n.kind === 'page' ? 'page' : 'file')] }, g);
+    if (n.poster) { o.blank.style.display = 'none'; o.gl.style.display = 'none'; }
+    o.veil = svg('path', { class: 'veil' }, g);
+    o.acc = svg('path', { class: 'accent' }, g);
+    o.band = svg('path', { class: 'band' }, g);
+    o.lp = svg('path', { id: 'lp' + i, fill: 'none' }, g);
+    const t = svg('text', {}, g); o.txt = t;
+    o.tp = svg('textPath', { href: '#lp' + i, startOffset: '50%', 'text-anchor': 'middle' }, t);
+    o.label = V.level !== 'list' ? n.label : pad2(i + 1); o.tp.textContent = o.label;
+    V.els.push(o);
+  });
+}
+
+/* ---------- per-frame layout: a fisheye that follows the pointer ---------- */
+function kick() { if (!S.raf) S.raf = requestAnimationFrame(frame); }
+function frame(ts) {
+  S.raf = 0; let busy = false; const N = V.n;
+  const dt = S.t0 ? Math.min(64, ts - S.t0) : 16; S.t0 = ts;
+  let d = S.fT - S.f;
+  if (V.wrap) { d = ((d % N) + N) % N; if (d > N / 2) d -= N; }
+  if (Math.abs(d) > .003) { S.f += d * (1 - Math.pow(S.hover ? .6 : .82, dt / 16)); busy = true; } else S.f = S.fT;
+  if (V.wrap) S.f = ((S.f % N) + N) % N;
+  if (S.enter < 1) { S.enter = Math.min(1, S.enter + dt / 900); busy = true; }
+  draw();
+  if (busy) kick(); else S.t0 = 0;
+}
+const easeOut = x => 1 - Math.pow(1 - x, 4);
+function draw() {
+  const N = V.n; if (!N) return;
+  const sig = 1.15, w = new Array(N); let W = 0;
+  for (let i = 0; i < N; i++) {
+    let d = i + .5 - S.f; if (V.wrap) { d = ((d % N) + N) % N; if (d > N / 2) d -= N; }
+    W += w[i] = 1 + V.A * Math.exp(-d * d / (2 * sig * sig));
+  }
+  const total = N * V.step, fi = clamp(Math.floor(S.f), 0, N - 1);
+  let P = 0; for (let j = 0; j < fi; j++) P += w[j] / W * total;
+  P += (S.f - fi) * w[fi] / W * total;
+  let a = V.start + S.f * V.step - P;
+  for (let i = 0; i < N; i++) {
+    const o = V.els[i], wd = w[i] / W * total, gap = Math.min(.45, wd * .08), a0 = a + gap, a1 = a + wd - gap; a += wd;
+    const p = S.enter >= 1 ? 1 : easeOut(clamp(S.enter * 1.7 - i / N * .7, 0, 1));
+    const r1 = R.img0 + (R.img1 - R.img0) * p;
+    const d = sector(R.img0, r1, a0, a1);
+    o.g.style.opacity = p < 1 ? p : '';
+    o.cp.setAttribute('d', d); o.veil.setAttribute('d', d);
+    if (o.img) { const b = bbox(R.img0, r1, a0, a1); o.img.setAttribute('x', b[0].toFixed(1)); o.img.setAttribute('y', b[1].toFixed(1)); o.img.setAttribute('width', Math.max(1, b[2]).toFixed(1)); o.img.setAttribute('height', Math.max(1, b[3]).toFixed(1)); }
+    else {
+      o.blank.setAttribute('d', d);
+      const m = (a0 + a1) / 2 * Math.PI / 180, rm = (R.img0 + r1) / 2, k = clamp(wd / 30, .35, 1);
+      o.gl.setAttribute('transform', `translate(${(rm * Math.sin(m)).toFixed(1)} ${(-rm * Math.cos(m)).toFixed(1)}) scale(${k.toFixed(2)})`);
+    }
+    o.acc.setAttribute('d', sector(R.img0, R.acc1, a0, a1));
+    o.band.setAttribute('d', sector(R.band0, R.band1, a0, a1));
+    const mid = (((a0 + a1) / 2) % 360 + 360) % 360, low = mid > 90 && mid < 270;
+    o.lp.setAttribute('d', arc(low ? 311 : 299, a0, a1, low));
+    const room = (a1 - a0) * Math.PI / 180 * 305, need = o.label.length * 10.6 + 8;
+    o.txt.style.opacity = room > need ? 1 : 0;
+  }
+}
+
+/* ---------- focus ---------- */
+function focusOn(i, force) {
+  if (i === S.focus && !force) return;
+  if (S.focus >= 0 && V.els[S.focus]) V.els[S.focus].g.classList.remove('on');
+  S.focus = i; const n = V.nodes[i]; if (!n) { panel.textContent = ''; return; }
+  V.els[i].g.classList.add('on');
+  if (V.level === 'home') S.homeFocus = i;
+  const st = document.documentElement.style;
+  st.setProperty('--accent', n.color || '#3A95F2'); st.setProperty('--accent-ink', n.ink || '#2C6FBF');
+  S.edit = false; renderCore(n); renderPanel(n);
+}
+
+let pvT = 0;
+function renderCore(n) {
+  const i = S.focus, list = V.level === 'list';
+  $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
+  $('#name').textContent = list ? n.title : n.label;
+  $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
+  clearTimeout(pvT); lensVid.classList.remove('on'); lensVid.pause();
+  document.body.classList.toggle('vid', list && n.kind === 'video');
+  if (!list) { setWave(null); return; }
+  lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
+  lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
+  setWave(n.wave || null, 0);
+  if (n.kind !== 'video' || theatreOpen()) return;
+  pvT = setTimeout(() => {
+    lensVid.muted = S.muted; lensVid.src = n.url;
+    lensVid.onloadedmetadata = () => { if (n.dur > 12) { try { lensVid.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
+    const go = () => lensVid.play().then(() => lensVid.classList.add('on'));
+    go().catch(() => { lensVid.muted = true; go().catch(() => {}); });
+  }, 240);
+}
+lensVid.addEventListener('timeupdate', () => { if (lensVid.duration) setPlayed(lensVid.currentTime / lensVid.duration); });
+function paintMute() { $('#mute').innerHTML = S.muted ? ICON.off : ICON.on; }
+function toggleMute() { S.muted = !S.muted; LS.set('weo.muted', S.muted); lensVid.muted = S.muted; paintMute(); }
+$('#mute').addEventListener('click', e => { e.stopPropagation(); toggleMute(); }); paintMute();
+
+function tagRow(tags, parent) {
+  if (!tags || !tags.length) return;
+  const row = h('div', 'tags'); tags.forEach(t => { const b = h('button', 'tag', t); b.type = 'button'; b.addEventListener('click', () => search(t)); row.appendChild(b); }); parent.appendChild(row);
+}
+function metaRow(n) {
+  const m = h('div', 'meta');
+  [n.dur != null ? fmtDur(n.dur) : '', n.ratio, n.w ? `${n.w}×${n.h}` : '', fmtSize(n.size), n.date, n.kind === 'video' && n.audio === false ? 'Silent' : ''].filter(Boolean).forEach(x => m.appendChild(h('span', '', x)));
+  return m;
+}
+function iconBtn(icon, title, fn) { const b = h('button', 'ib'); b.type = 'button'; b.innerHTML = ICON[icon]; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', fn); return b; }
+
+function renderPanel(n) {
+  panel.textContent = '';
+  const eb = h('div', 'eyebrow'), add = e => panel.appendChild(e);
+  if (V.level !== 'list') {
+    eb.innerHTML = n.type === 'coll' ? `${n.of || 'Collection'} <b>${pad2(n.n)}</b> / ${pad2(n.total)}` : 'Google Drive'; add(eb);
+    add(h('h1', '', n.type === 'add' ? 'Add a folder' : n.label));
+    if (n.blurb) add(h('p', '', n.blurb));
+    if (n.note) add(h('div', 'note', n.note));
+    if (n.type === 'coll') { const m = h('div', 'meta'); [`${n.count} ${n.count === 1 ? 'item' : 'items'}`, n.dur ? fmtLong(n.dur) : '', fmtSize(n.size)].filter(Boolean).forEach(x => m.appendChild(h('span', '', x))); add(m); if (!n.items) add(h('div', 'file', n.id)); }
+    const act = h('div', 'actions'), b = h('button', 'pill primary', n.type === 'add' ? 'Add' : 'Open'); b.type = 'button'; b.addEventListener('click', () => activate(S.focus)); act.appendChild(b);
+    if (n.type === 'drive') { if (!n.src.baked) act.appendChild(iconBtn('sync', 'Refresh from Drive', () => loadDrive(n.src, true))); act.appendChild(iconBtn('out', 'Open in Google Drive', () => window.open(`https://drive.google.com/drive/folders/${n.src.id}`, '_blank', 'noopener'))); }
+    add(act); return;
+  }
+  eb.innerHTML = `${n.coll || V.parent.label} · <b>${pad2(S.focus + 1)}</b> / ${pad2(V.n)}`; add(eb);
+  if (S.edit) return renderEditor(n);
+  add(h('h1', '', n.title));
+  add(h('p', '', n.summary || (n.src === 'drive' ? 'No summary yet. Use the pen to add one.' : '')));
+  tagRow(n.tags, panel);
+  add(metaRow(n)); add(h('div', 'file', n.src === 'drive' ? n.file : n.path));
+  const act = h('div', 'actions'), b = h('button', 'pill primary'); b.type = 'button'; b.innerHTML = ICON.play + '<span>Play full</span>'; if (n.kind !== 'video' && n.kind !== 'drive-video') b.lastChild.textContent = 'Open full';
+  b.addEventListener('click', () => openTheatre(S.focus)); act.appendChild(b);
+  if (!TEAM) act.appendChild(iconBtn('pen', 'Edit title, summary and tags', () => { S.edit = true; renderPanel(V.nodes[S.focus]); }));
+  if (n.driveId) act.appendChild(iconBtn('link', 'Copy Drive share link', e => { const btn = e.currentTarget; if (navigator.clipboard) navigator.clipboard.writeText(driveLink(n.driveId)).then(() => flash(btn)).catch(() => {}); }));
+  if (n.driveId) act.appendChild(iconBtn('out', 'Open in Google Drive', () => window.open(driveLink(n.driveId), '_blank', 'noopener')));
+  if (n.src !== 'drive' && !TEAM) act.appendChild(iconBtn('copy', 'Copy file path', e => { const btn = e.currentTarget; if (navigator.clipboard) navigator.clipboard.writeText(n.path.replace(/\//g, '\\')).then(() => flash(btn)).catch(() => {}); }));
+  add(act);
+}
+function flash(btn) { const old = btn.innerHTML; btn.innerHTML = ICON.check; setTimeout(() => { btn.innerHTML = old; }, 1100); }
+function renderEditor(n) {
+  const f = h('form', 'edit'), t = h('input', 'inp'), s = h('textarea', 'inp'), g = h('input', 'inp');
+  t.value = n.title; t.setAttribute('aria-label', 'Title'); s.value = n.summary || ''; s.placeholder = 'What is this clip about?'; s.setAttribute('aria-label', 'Summary');
+  g.value = (n.tags || []).join(', '); g.placeholder = 'Tags, comma separated'; g.setAttribute('aria-label', 'Tags');
+  f.append(t, s, g); panel.appendChild(f);
+  const act = h('div', 'actions'), save = h('button', 'pill primary', 'Save'), cancel = h('button', 'pill ghost', 'Cancel'); cancel.type = 'button';
+  act.append(save, cancel);
+  if (notes[n.id] && n.src === 'local') { const r = h('button', 'pill ghost', 'Reset'); r.type = 'button'; r.title = 'Back to the original notes'; r.addEventListener('click', () => { delete notes[n.id]; LS.set('weo.notes', notes); commit(ITEMS.find(x => x.id === n.id)); }); act.appendChild(r); }
+  f.appendChild(act);
+  const commit = base => { V.nodes[S.focus] = withNotes(base || n); S.edit = false; renderCore(V.nodes[S.focus]); renderPanel(V.nodes[S.focus]); };
+  cancel.addEventListener('click', () => { S.edit = false; renderPanel(n); });
+  f.addEventListener('submit', e => { e.preventDefault(); notes[n.id] = { t: t.value.trim() || n.title, s: s.value.trim(), g: g.value.split(',').map(x => x.trim()).filter(Boolean) }; LS.set('weo.notes', notes); const base = n.src === 'local' ? ITEMS.find(x => x.id === n.id) : n; commit(base); });
+  t.focus();
+}
+
+/* ---------- activation ---------- */
+function activate(i) {
+  const n = V.nodes[i]; if (!n) return;
+  if (n.type === 'coll') openList(n.items || ITEMS.filter(x => x.folder === n.id), n);
+  else if (n.type === 'add') openSheet();
+  else if (n.type === 'drive') openDrive(n);
+  else openTheatre(i);
+}
+function search(q) {
+  q = (q || '').trim(); $('#q').value = q;
+  if (!q) { if (V.parent && V.parent.search) goHome(); return; }
+  const terms = q.toLowerCase().split(/\s+/);
+  const pool = ITEMS.concat(FRESH, sources.flatMap(s => (s.items || []).filter(f => !byPath[f.path]).map(f => driveNode(f, s)))).filter(pass).map(withNotes);
+  const hit = pool.filter(n => { const hay = (n.title + ' ' + n.summary + ' ' + n.tags.join(' ') + ' ' + n.file + ' ' + n.coll).toLowerCase(); return terms.every(t => hay.includes(t)); });
+  const parent = { label: 'Search', search: true, color: '#3A95F2', ink: '#2C6FBF' };
+  if (!hit.length) return emptyList(parent, 'Nothing matches “' + q + '”', filtering() ? 'No clip matches with the current filters on.' : 'Try a subject, a style or a tag: bakery, anime, resell, 9:16.');
+  V.all = hit; setView('list', hit.slice(0, 40), parent, 0);
+}
+
+/* ---------- pointer + keys ---------- */
+function polar(e) {
+  const b = ring.getBoundingClientRect(), k = 1040 / b.width, x = (e.clientX - b.left - b.width / 2) * k, y = (e.clientY - b.top - b.height / 2) * k;
+  return { r: Math.hypot(x, y), a: Math.atan2(x, -y) * 180 / Math.PI };
+}
+function fAt(a) {
+  const total = V.n * V.step; let rel = a - V.start;
+  if (V.wrap) rel = ((rel % 360) + 360) % 360; else rel = ((a - (V.start + total / 2) + 900) % 360) - 180 + total / 2;
+  const f = rel / V.step; return f >= 0 && f < V.n ? f : -1;
+}
+ring.addEventListener('pointermove', e => {
+  const p = polar(e), inRing = p.r > R.band0 - 6 && p.r < R.img1 + 8, f = inRing ? fAt(p.a) : -1;
+  ring.classList.toggle('hot', f >= 0);
+  if (f >= 0) { S.hover = true; S.fT = f; focusOn(Math.floor(f)); kick(); }
+  else if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); }
+});
+ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
+ring.addEventListener('click', e => { const p = polar(e); if (p.r > R.band0 - 6 && p.r < R.img1 + 8) { const f = fAt(p.a); if (f >= 0) { focusOn(Math.floor(f)); activate(Math.floor(f)); } } });
+core.addEventListener('click', () => { if (V.n) activate(S.focus); });
+let wheelT = 0;
+addEventListener('wheel', e => { if (theatreOpen() || !$('#sheet').hidden || e.target.closest('#panel')) return; const now = performance.now(); if (now - wheelT < 90) return; wheelT = now; step(e.deltaY + e.deltaX > 0 ? 1 : -1); }, { passive: true });
+function step(d) {
+  if (!V.n) return; const N = V.n; let i = S.focus + d;
+  i = V.wrap ? (i % N + N) % N : clamp(i, 0, N - 1);
+  S.hover = false; S.fT = i + .5; focusOn(i); kick();
+}
+function back() { if (V.level === 'list' && V.parent && V.parent.up) V.parent.up(); else if (V.level !== 'home') goHome(); }
+$('#back').addEventListener('click', back);
+addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if (e.key === 'Escape') { if (!$('#sheet').hidden) return closeSheet(); if (theatreOpen()) return closeTheatre(); if (typing) { document.activeElement.blur(); if (S.edit) { S.edit = false; renderPanel(V.nodes[S.focus]); } return; } return back(); }
+  if (typing || !$('#sheet').hidden) return;
+  if (theatreOpen()) { if (e.key === 'ArrowLeft') thGo(-1); else if (e.key === 'ArrowRight') thGo(1); return; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { step(1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { step(-1); e.preventDefault(); }
+  else if (e.key === 'Enter' || e.key === ' ') { activate(S.focus); e.preventDefault(); }
+  else if (e.key === 'Backspace') back();
+  else if (e.key === '/') { $('#q').focus(); e.preventDefault(); }
+  else if (e.key.toLowerCase() === 'm') toggleMute();
+});
+let qT = 0;
+$('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => search(v), 220); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
+addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); }, { passive: true });
+
+/* ---------- theatre: the portal jump out of the core ---------- */
+const th = $('#theatre'), thStage = $('#thStage'), thInfo = $('#thInfo'); let thIdx = -1, thFolder = null, thT = 0;
+const theatreOpen = () => !th.hidden;
+function thOrigin() { const b = dial.getBoundingClientRect(); th.style.setProperty('--cx', (b.left + b.width / 2) + 'px'); th.style.setProperty('--cy', (b.top + b.height / 2) + 'px'); }
+function thShow() { clearTimeout(thT); clearTimeout(pvT); lensVid.pause(); thOrigin(); th.hidden = false; void th.offsetWidth; th.classList.add('open'); }
+function openTheatre(i) { thFolder = null; thShow(); thFill(i); }
+function thFill(i) {
+  thIdx = i; const n = V.nodes[i]; thStage.textContent = ''; thInfo.textContent = ''; th.classList.remove('wide');
+  let m;
+  if (n.kind === 'video') { m = h('video'); m.src = n.url; m.controls = true; m.autoplay = true; m.playsInline = true; m.loop = false; if (n.poster) m.poster = n.poster; }
+  else if (n.kind === 'drive-image') { m = h('img'); m.src = `https://drive.google.com/thumbnail?id=${n.driveId}&sz=w2400`; m.alt = n.title; }
+  else { m = h('iframe', n.ratio === '9:16' ? 'r916' : 'r169'); m.src = n.url; m.allow = 'autoplay; fullscreen'; m.allowFullscreen = true; m.title = n.title; }
+  thStage.appendChild(m);
+  const eb = h('div', 'eyebrow', `${n.coll} · ${pad2(i + 1)} / ${pad2(V.n)}`); thInfo.appendChild(eb);
+  thInfo.appendChild(h('h2', '', n.title)); if (n.summary) thInfo.appendChild(h('p', '', n.summary));
+  if (n.tags && n.tags.length) { const row = h('div', 'tags'); n.tags.forEach(t => row.appendChild(h('span', 'tag', t))); thInfo.appendChild(row); }
+  thInfo.appendChild(metaRow(n)); thInfo.appendChild(h('div', 'file', n.src === 'drive' ? n.file : n.path));
+  $('#thPrev').hidden = $('#thNext').hidden = V.n < 2;
+}
+function thGo(d) { if (thFolder || V.n < 2) return; const i = ((thIdx + d) % V.n + V.n) % V.n; thFill(i); S.hover = false; S.fT = i + .5; focusOn(i); kick(); }
+function closeTheatre() {
+  th.classList.remove('open'); const v = thStage.querySelector('video'); if (v) v.pause();
+  thT = setTimeout(() => { th.hidden = true; thStage.textContent = ''; if (V.level === 'list' && V.nodes[S.focus]) renderCore(V.nodes[S.focus]); }, 480);
+}
+$('#thClose').addEventListener('click', closeTheatre); $('#thPrev').addEventListener('click', () => thGo(-1)); $('#thNext').addEventListener('click', () => thGo(1));
+
+/* ---------- Google Drive ---------- */
+const driveId = s => { s = (s || '').trim(); const m = s.match(/\/folders\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/) || s.match(/^([\w-]{15,})$/); return m ? m[1] : ''; };
+async function loadDrive(src, force) {
+  if (!driveKey) return false;
+  if (src.items && !force) return true;
+  const q = encodeURIComponent(`'${src.id}' in parents and trashed = false`);
+  const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,size,modifiedTime,description,hasThumbnail,videoMediaMetadata,imageMediaMetadata)');
+  let files = [], token = '';
+  try {
+    do {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=name&supportsAllDrives=true&includeItemsFromAllDrives=true&key=${encodeURIComponent(driveKey)}${token ? '&pageToken=' + token : ''}`);
+      const j = await r.json();
+      if (!r.ok) throw new Error((j.error && j.error.message) || 'Drive answered ' + r.status);
+      files = files.concat(j.files || []); token = j.nextPageToken || '';
+    } while (token && files.length < 1000);
+    src.items = files.filter(f => f.mimeType !== 'application/vnd.google-apps.folder'); delete src.err;
+  } catch (e) { src.err = 'Drive would not list this folder: ' + e.message; delete src.items; }
+  saveSources();
+  if (V.level === 'home') goHome();
+  return !!src.items;
+}
+async function openDrive(n) {
+  const src = n.src;
+  if (src.baked) return openGroups(src);
+  if (driveKey && await loadDrive(src) && src.items.length) return openList(src.items.map(f => driveNode(f, src)), { label: src.name, color: n.color, ink: n.ink });
+  // No key (or listing refused): Google's own embedded grid of the folder.
+  thFolder = src; thShow(); thStage.textContent = ''; thInfo.textContent = ''; th.classList.add('wide');
+  const f = h('iframe'); f.src = `https://drive.google.com/embeddedfolderview?id=${src.id}#grid`; f.title = src.name; thStage.appendChild(f);
+  $('#thPrev').hidden = $('#thNext').hidden = true;
+}
+// A folder listed at build time opens as its own dial of collections, mirroring the local library.
+function openGroups(src, focus = 0) {
+  const by = new Map();
+  src.items.forEach(f => { const k = collById[f.folder] ? f.folder : '', n = driveItem(f, src); if (!pass(n)) return; if (!by.has(k)) by.set(k, []); by.get(k).push(n); });
+  const keys = [...by.keys()].sort((a, b) => (a || '~').localeCompare(b || '~'));
+  const nodes = keys.map((k, i) => { const c = collById[k] || { label: 'Unsorted', color: '#97A1B6', ink: '#5A6478', blurb: 'On Drive, with no matching clip in the local library.' }, its = by.get(k);
+    return { type: 'coll', id: 'grp:' + src.id + ':' + k, label: c.label, color: c.color, ink: c.ink, blurb: c.blurb, note: c.note, of: src.name, n: i + 1, total: keys.length,
+      count: its.length, dur: Math.round(its.reduce((a, x) => a + (x.dur || 0), 0)), size: its.reduce((a, x) => a + x.size, 0),
+      items: its, poster: its[Math.floor(its.length * .38)].poster, up: () => openGroups(src, i) }; });
+  V.regroup = () => openGroups(src);
+  setView('groups', nodes, { label: src.name }, focus);
+}
+const sheet = $('#sheet');
+function paintSources() {
+  const ul = $('#dList'); ul.textContent = '';
+  sources.forEach((s, i) => { const li = h('li'); li.appendChild(h('span', '', s.name)); li.appendChild(h('small', '', s.items ? s.items.length + ' files' : s.err ? 'not listed' : 'linked')); if (s.baked) { ul.appendChild(li); return; }
+    const b = iconBtn('x', 'Remove ' + s.name, () => { sources.splice(i, 1); saveSources(); paintSources(); if (V.level === 'home') goHome(); }); b.classList.add('sm'); li.appendChild(b); ul.appendChild(li); });
+}
+function openSheet() { $('#dKey').value = driveKey; $('#dErr').textContent = ''; paintSources(); sheet.hidden = false; $('#dLink').focus(); }
+function closeSheet() { sheet.hidden = true; }
+$('#srcBtn').addEventListener('click', openSheet); $('#dClose').addEventListener('click', closeSheet);
+sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+$('#sheetCard').addEventListener('submit', async e => {
+  e.preventDefault(); const id = driveId($('#dLink').value), err = $('#dErr');
+  if (!id) { err.textContent = 'That does not look like a Drive folder link.'; return; }
+  driveKey = $('#dKey').value.trim(); LS.set('weo.driveKey', driveKey);
+  let src = sources.find(s => s.id === id);
+  if (src && src.baked) { err.textContent = 'That folder is already on the dial.'; return; }
+  if (!src) { src = { id, name: $('#dName').value.trim() || 'Drive ' + (sources.length + 1) }; sources.push(src); }
+  saveSources(); err.textContent = '';
+  if (driveKey) { await loadDrive(src, true); if (src.err) err.textContent = src.err; }
+  $('#dLink').value = ''; $('#dName').value = ''; paintSources();
+  S.homeFocus = Math.max(0, homeNodes().findIndex(n => n.src === src));
+  if (!src.err) closeSheet();
+  goHome();
+});
+
+/* ---------- team site: live listing ---------- */
+// Walks the shared folder (and its subfolders) with the API key and puts anything the catalog does not know on a "New" wedge.
+async function teamSync() {
+  const known = new Set(CAT.items.map(x => x.driveId)), fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,size,modifiedTime,description,hasThumbnail,thumbnailLink,videoMediaMetadata,imageMediaMetadata)');
+  const found = [], todo = [TEAM.folder];
+  try {
+    while (todo.length && found.length < 2000) {
+      const q = encodeURIComponent(`'${todo.shift()}' in parents and trashed = false`); let token = '';
+      do {
+        const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&orderBy=modifiedTime desc&key=${encodeURIComponent(TEAM.key)}${token ? '&pageToken=' + token : ''}`);
+        const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || 'Drive answered ' + r.status);
+        for (const f of j.files || []) { if (f.name.startsWith('.')) continue; if (f.mimeType === 'application/vnd.google-apps.folder') todo.push(f.id); else found.push(f); }
+        token = j.nextPageToken || '';
+      } while (token);
+    }
+  } catch (e) { console.warn('WeO Directory: live Drive listing failed —', e.message); return; }
+  FRESH = found.filter(f => !known.has(f.id) && /^(video|image)\//.test(f.mimeType || '')).map(f => driveNode(f, { name: 'New' }));
+  if (FRESH.length && V.level === 'home') goHome();
+}
+if (TEAM) { $('#srcBtn').hidden = true; if (TEAM.key) teamSync(); }
+
+/* ---------- go ---------- */
+addEventListener('resize', kick);
+goHome();
+window.WEO = { V, S, search, goHome, activate, step };   // handy in the console
+})();
