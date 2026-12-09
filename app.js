@@ -441,15 +441,24 @@ function thShow() { clearTimeout(thT); clearTimeout(pvT); lensVid.pause(); thOri
 function openTheatre(i) { thFolder = null; thShow(); thFill(i); }
 function thFill(i) {
   thIdx = i; const n = V.nodes[i]; thStage.textContent = ''; thInfo.textContent = ''; th.classList.remove('wide');
+  // Team site with an API key: stream the file itself into our own player. If Drive refuses, fall back to Google's embedded player.
+  const stream = TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
+  const frame = () => { const f = h('iframe', n.ratio === '9:16' ? 'r916' : 'r169'); f.src = n.url; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = n.title; return f; };
   let m;
-  if (n.kind === 'video') { m = h('video'); m.src = n.url; m.controls = true; m.autoplay = true; m.playsInline = true; m.loop = false; if (n.poster) m.poster = n.poster; }
+  if (n.kind === 'video' || stream) {
+    m = h('video', n.ratio === '9:16' ? 'r916' : 'r169'); m.src = stream || n.url; m.controls = true; m.autoplay = true; m.playsInline = true; m.loop = false; if (n.poster) m.poster = n.poster;
+    if (stream) m.addEventListener('error', () => { if (m.isConnected) m.replaceWith(frame()); }, { once: true });
+  }
   else if (n.kind === 'drive-image') { m = h('img'); m.src = `https://drive.google.com/thumbnail?id=${n.driveId}&sz=w2400`; m.alt = n.title; }
-  else { m = h('iframe', n.ratio === '9:16' ? 'r916' : 'r169'); m.src = n.url; m.allow = 'autoplay; fullscreen'; m.allowFullscreen = true; m.title = n.title; }
-  thStage.appendChild(m);
+  else m = frame();
+  thStage.appendChild(m); thInfo.classList.remove('more');
   const eb = h('div', 'eyebrow', `${n.coll} · ${pad2(i + 1)} / ${pad2(V.n)}`); thInfo.appendChild(eb);
   thInfo.appendChild(h('h2', '', n.title)); if (n.summary) thInfo.appendChild(h('p', '', n.summary));
   if (n.tags && n.tags.length) { const row = h('div', 'tags'); n.tags.forEach(t => row.appendChild(h('span', 'tag', t))); thInfo.appendChild(row); }
   thInfo.appendChild(metaRow(n)); thInfo.appendChild(h('div', 'file', n.src === 'drive' ? n.file : n.path));
+  if (n.driveId) { const b = h('button', 'pill share'); b.type = 'button'; b.innerHTML = ICON.link + '<span>Copy link</span>';
+    b.addEventListener('click', e => { e.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText(driveLink(n.driveId)).then(() => { b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy link'; }, 1200); }).catch(() => {}); });
+    thInfo.appendChild(b); }
   $('#thPrev').hidden = $('#thNext').hidden = V.n < 2;
 }
 function thGo(d) { if (thFolder || V.n < 2) return; const i = ((thIdx + d) % V.n + V.n) % V.n; thFill(i); S.hover = false; S.fT = i + .5; focusOn(i); kick(); }
@@ -457,6 +466,13 @@ function closeTheatre() {
   th.classList.remove('open'); const v = thStage.querySelector('video'); if (v) v.pause();
   thT = setTimeout(() => { th.hidden = true; thStage.textContent = ''; if (V.level === 'list' && V.nodes[S.focus]) renderCore(V.nodes[S.focus]); }, 480);
 }
+thInfo.addEventListener('click', () => thInfo.classList.toggle('more'));   // phones: tap the caption for the full summary and tags
+// Phones: swipe sideways for the next or previous clip, swipe down to close.
+{ let sx = 0, sy = 0, on = false;
+  th.addEventListener('pointerdown', e => { on = e.pointerType === 'touch'; sx = e.clientX; sy = e.clientY; });
+  th.addEventListener('pointerup', e => { if (!on) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) thGo(dx < 0 ? 1 : -1);
+    else if (dy > 110 && dy > Math.abs(dx) * 1.6 && !thInfo.classList.contains('more')) closeTheatre(); }); }
 $('#thClose').addEventListener('click', closeTheatre); $('#thPrev').addEventListener('click', () => thGo(-1)); $('#thNext').addEventListener('click', () => thGo(1));
 
 /* ---------- Google Drive ---------- */
