@@ -497,18 +497,17 @@ let qT = 0;
 $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => search(v), 220); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
-// Every cell of the background triangle grid near the mouse lights and fades, everywhere but under the dial.
+// Every cell of the background triangle grid near the mouse lights and fades.
 const lit = $('#bgLit'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 64, TH = 55.425, LR = 190; let litRaf = 0, litT = 0;
 function litSize() { const d = Math.min(2, devicePixelRatio || 1); lit.width = lit.clientWidth * d; lit.height = lit.clientHeight * d; litCtx.setTransform(d, 0, 0, d, 0, 0); }
 litSize(); addEventListener('resize', litSize);
 function litAt(cx, cy) {
   const x = cx + 24 + (cx / innerWidth - .5) * 12, y = cy + 24 + (cy / innerHeight - .5) * 12;   // into the background's own space (it drifts against the pointer)
-  const b = dial.getBoundingClientRect(), dx = b.left + b.width / 2 + 24, dy = b.top + b.height / 2 + 24, dr = b.width / 2 + 14;
   for (let r = Math.floor((y - LR) / TH); r <= Math.floor((y + LR) / TH); r++) {
     const off = r & 1 ? TW / 2 : 0;
     for (let i = Math.floor((x - LR) / TW) - 1; i <= Math.floor((x + LR) / TW) + 1; i++) for (let up = 0; up < 2; up++) {
       const ax = TW * i + off + (up ? TW / 2 : 0), mx = ax + TW / 2, my = r * TH + TH * (up ? 2 / 3 : 1 / 3);   // a = left corner of the flat edge
-      const d = Math.hypot(mx - x, my - y); if (d > LR || Math.hypot(mx - dx, my - dy) < dr) continue;
+      const d = Math.hypot(mx - x, my - y); if (d > LR) continue;
       const k = Math.pow(1 - d / LR, 1.6), key = r + ',' + i + ',' + up, o = LIT.get(key);
       if (!o) LIT.set(key, { e: k, ax, r, up }); else if (k > o.e) o.e = k;
     }
