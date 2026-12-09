@@ -418,9 +418,9 @@ function back() { if (V.level === 'list' && V.parent && V.parent.up) V.parent.up
 $('#back').addEventListener('click', back);
 addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-  if (e.key === 'Escape') { if (!$('#sheet').hidden) return closeSheet(); if (theatreOpen()) return closeTheatre(); if (typing) { document.activeElement.blur(); if (S.edit) { S.edit = false; renderPanel(V.nodes[S.focus]); } return; } return back(); }
+  if (e.key === 'Escape') { if (!$('#sheet').hidden) return closeSheet(); if (theatreOpen()) return th.classList.contains('full') && !document.fullscreenElement ? setFull(false) : closeTheatre(); if (typing) { document.activeElement.blur(); if (S.edit) { S.edit = false; renderPanel(V.nodes[S.focus]); } return; } return back(); }
   if (typing || !$('#sheet').hidden) return;
-  if (theatreOpen()) { if (e.key === 'ArrowLeft') thGo(-1); else if (e.key === 'ArrowRight') thGo(1); return; }
+  if (theatreOpen()) { if (e.key.toLowerCase() === 'f') setFull(!th.classList.contains('full')); else if (e.key === 'ArrowLeft') thGo(-1); else if (e.key === 'ArrowRight') thGo(1); return; }
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { step(1); e.preventDefault(); }
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { step(-1); e.preventDefault(); }
   else if (e.key === 'Enter' || e.key === ' ') { activate(S.focus); e.preventDefault(); }
@@ -428,6 +428,7 @@ addEventListener('keydown', e => {
   else if (e.key === '/') { $('#q').focus(); e.preventDefault(); }
   else if (e.key.toLowerCase() === 'm') toggleMute();
 });
+$('#search').addEventListener('click', () => $('#q').focus());
 let qT = 0;
 $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => search(v), 220); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
@@ -463,6 +464,7 @@ function thFill(i) {
 }
 function thGo(d) { if (thFolder || V.n < 2) return; const i = ((thIdx + d) % V.n + V.n) % V.n; thFill(i); S.hover = false; S.fT = i + .5; focusOn(i); kick(); }
 function closeTheatre() {
+  if (th.classList.contains('full')) setFull(false);
   th.classList.remove('open'); const v = thStage.querySelector('video'); if (v) v.pause();
   thT = setTimeout(() => { th.hidden = true; thStage.textContent = ''; if (V.level === 'list' && V.nodes[S.focus]) renderCore(V.nodes[S.focus]); }, 480);
 }
@@ -473,6 +475,15 @@ thInfo.addEventListener('click', () => thInfo.classList.toggle('more'));   // ph
   th.addEventListener('pointerup', e => { if (!on) return; on = false; const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) thGo(dx < 0 ? 1 : -1);
     else if (dy > 110 && dy > Math.abs(dx) * 1.6 && !thInfo.classList.contains('more')) closeTheatre(); }); }
+// Fullscreen: the clip takes the whole screen and a landscape clip turns sideways on an upright phone.
+// Uses the browser's real fullscreen where it exists (not on iPhone), and the same layout without it.
+function setFull(on) {
+  th.classList.toggle('full', on); $('#thFull').setAttribute('aria-pressed', on);
+  if (on) { const p = th.requestFullscreen && th.requestFullscreen(); if (p) p.then(() => { if (thStage.querySelector('.r169') && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); }
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$('#thFull').addEventListener('click', () => setFull(!th.classList.contains('full')));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && th.classList.contains('full')) setFull(false); });
 $('#thClose').addEventListener('click', closeTheatre); $('#thPrev').addEventListener('click', () => thGo(-1)); $('#thNext').addEventListener('click', () => thGo(1));
 
 /* ---------- Google Drive ---------- */

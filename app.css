@@ -163,6 +163,15 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
 .ib.dark{position:absolute;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);box-shadow:none;color:#eaeef8;width:44px;height:44px}
 .ib.dark:hover{background:rgba(255,255,255,.16);box-shadow:none;color:#fff}
 #thClose{top:22px;right:26px}
+#thFull{top:22px;right:80px}
+#theatre.full{--thV:0px}
+#theatre.full #thInfo,#theatre.full .nav{display:none}
+#theatre.full #thStage{padding:0}
+#theatre.full #thStage video,#theatre.full #thStage iframe,#theatre.full #thStage img{border-radius:0;box-shadow:none}
+#theatre.full .ib.dark{background:rgba(10,13,21,.55);z-index:3}
+@media (orientation:portrait){
+  #theatre.full #thStage .r169{width:min(100dvh,calc(100dvw*16/9));max-width:none;max-height:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
+}
 .nav.prev{left:18px;top:50%;margin-top:-22px}
 #thNext{right:auto;left:calc(100% - min(360px,30vw) - 62px);top:50%;margin-top:-22px}
 #theatre.wide #thInfo{display:none}
@@ -198,7 +207,14 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
   #stage{place-items:start center;padding-top:104px}
   #panel{top:auto;bottom:0;left:0;right:0;transform:none;width:auto;max-width:none;max-height:calc(100dvh - var(--D) - 96px);
     padding:14px clamp(18px,5vw,40px) calc(20px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(228,234,242,.96) 70%,rgba(228,234,242,0))}
-  #panel h1{font-size:24px;margin:6px 0 8px}
+  #panel{display:flex;flex-direction:column;align-items:flex-start}
+  #panel>.eyebrow{order:-3}
+  #panel h1{order:-2;font-size:22px;margin:6px 0 10px}
+  #panel>.actions{order:-1;margin-bottom:14px}
+  #panel>.edit{order:-1;align-self:stretch}
+  #panel p{margin-bottom:12px}
+  #search:focus-within{position:absolute;z-index:6;left:14px;right:14px;top:12px;width:auto;background:rgba(240,244,250,.97)}
+  #search:focus-within input{flex:1;width:auto;font-size:16px}
   #panel .actions .pill,#panel .actions .ib{min-height:44px;min-width:44px}
   #theatre{--thV:196px;touch-action:pan-y}
   #thStage,#theatre.wide #thStage{padding:64px 10px 132px;align-content:center}
@@ -215,10 +231,25 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
   #thInfo.more .tags,#thInfo.more .meta{display:flex}
   #thInfo.more .share{display:inline-flex}
   #thClose{top:12px;right:12px}
+  #thFull{top:12px;right:64px}
   .nav.prev,#thNext,#theatre.wide #thNext{top:auto;bottom:calc(38px + env(safe-area-inset-bottom));margin:0;z-index:2}
   .nav.prev{left:12px}
   #thNext,#theatre.wide #thNext{left:auto;right:12px}
   #theatre.wide #thInfo{display:none}
+}
+@media (max-height:540px) and (min-aspect-ratio: 13/10){
+  :root{--D:min(calc(100dvh - 70px),46vw)}
+  #readout{display:none}
+  #top{padding:10px 16px}
+  #top .logo{height:30px}
+  .pill.tog{height:30px;padding:0 11px}
+  #stage{place-items:start center;padding-top:60px}
+  #panel{top:62px;transform:none;max-height:calc(100dvh - 72px);display:flex;flex-direction:column;align-items:flex-start}
+  #panel>.eyebrow{order:-3}
+  #panel h1{order:-2;font-size:20px;margin:4px 0 8px}
+  #panel>.actions{order:-1;margin-bottom:10px}
+  #panel>.edit{order:-1;align-self:stretch}
+  #thInfo{padding-top:64px}
 }
 @media (prefers-reduced-motion: reduce){
   .spin{animation:none}
