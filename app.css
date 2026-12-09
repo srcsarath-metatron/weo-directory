@@ -103,9 +103,9 @@ body.arc #wedgeVid{display:none}
 #ring.hot .w:not(.on) .veil{opacity:.72}
 body:not(.arc) .w image{filter:grayscale(1);transition:filter .45s var(--ease-portal)}
 body:not(.arc) .w.on image{filter:none}
-#frame{fill:none;stroke:var(--accent);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .45s var(--ease-portal)}
+.w .rim{fill:var(--accent);pointer-events:none}
 #hoverGlow{fill:var(--accent);filter:blur(16px);opacity:0;pointer-events:none}
-body.arc #hoverGlow,body.arc #frame{display:none}
+body.arc #hoverGlow,body.arc .w .rim{display:none}
 .w .accent{fill:var(--accent);opacity:0;transition:opacity .28s}
 .w.on .accent{opacity:1}
 .w .band{fill:var(--band);transition:fill .45s var(--ease-portal)}
