@@ -177,14 +177,23 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
 .inp:focus{box-shadow:var(--nm-inset),0 0 0 2px var(--o-blue)}
 .err{min-height:0;font-size:12px;color:#C2410C}
 
-/* short, wide screens (a phone on its side): the panel is a glass card beside the dial */
-@media (min-aspect-ratio: 13/10) and (max-height: 540px){
-  #panel{right:clamp(12px,1.6vw,32px);width:calc(var(--side) - 34px);max-width:380px;padding:20px 18px 20px 28px;border-radius:28px;
+/* wide screens: the same glass card as the narrow layout, standing to the right of the dial */
+@media (min-aspect-ratio: 13/10){
+  #panel{right:clamp(12px,1.6vw,32px);width:calc(var(--side) - 34px);max-width:380px;padding:16px 18px 16px 30px;border-radius:28px;
     background:var(--glass);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);border:1px solid var(--glass-brd);
     box-shadow:var(--nm-raised),0 22px 50px -26px rgba(30,45,90,.45)}
-  #panel::before{content:'';position:absolute;left:12px;top:22px;bottom:22px;width:4px;border-radius:4px;background:var(--accent);transition:background .45s var(--ease-portal)}
-  #panel>:last-child{margin-bottom:0}
+  #panel::before{content:'';position:absolute;left:13px;top:18px;bottom:18px;width:4px;border-radius:4px;background:var(--accent);transition:background .45s var(--ease-portal)}
   #panel:empty{display:none}
+  #panel h1{margin:4px 0 8px;font-size:clamp(20px,1.9vw,26px)}
+  #panel p{margin:0 0 10px;font-size:13.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+  #panel .tags{margin:0 0 12px}
+  #panel .note{margin:0 0 10px}
+  #panel .meta{margin:0 0 14px;gap:4px 0;color:var(--ink-600)}
+  #panel .meta span{margin-right:12px}
+  #panel .meta span+span::before{content:'·';margin-right:12px;color:var(--ink-400)}
+  #panel .file{display:none}
+  #panel>.actions .pill.primary{flex:1 0 100%;justify-content:center;height:46px}
+  #panel>:last-child{margin-bottom:0}
 }
 
 /* ---------- theatre ---------- */
@@ -289,20 +298,9 @@ textarea.inp{min-height:92px;resize:vertical;line-height:1.5}
   #thNext,#theatre.wide #thNext{left:auto;right:12px}
   #theatre.wide #thInfo{display:none}
 }
-/* ---------- wide screens: the dial moves up and shrinks a little so the same card fits under it ---------- */
-@media (min-aspect-ratio: 13/10) and (min-height: 541px){
-  :root{--D:min(calc(100dvh - 292px),58vw)}
-  #stage{place-items:start center;padding-top:88px}
-  html body:not(.arc) #panel{width:min(780px,max(520px,calc(100vw - 600px)))}
-  #panel>.eyebrow{order:-3}
-  #panel h1{order:-2}
-  #panel>.actions,#panel>.edit{order:-1}
-}
-@media (min-aspect-ratio: 13/10) and (max-width: 1150px){ #readout{display:none} }
-@media (min-aspect-ratio: 13/10) and (max-height: 900px){ body:not(.arc) #panel .tags{display:none} }
-/* ---------- everywhere but phones: the details are a glass card docked under the dial ---------- */
-@media (max-aspect-ratio: 13/10), (min-height: 541px){
-  body:not(.arc) #panel{top:auto;max-width:none;left:50%;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);
+/* ---------- narrow windows, not phones: the details are a glass card docked under the dial ---------- */
+@media (max-aspect-ratio: 13/10){
+  body:not(.arc) #panel{left:50%;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);
     width:min(780px,calc(100vw - 28px));max-height:calc(100dvh - var(--D) - 108px);min-height:96px;padding:12px 18px 12px 30px;border-radius:28px;
     background:var(--glass);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);border:1px solid var(--glass-brd);
     box-shadow:var(--nm-raised),0 22px 50px -26px rgba(30,45,90,.45);
