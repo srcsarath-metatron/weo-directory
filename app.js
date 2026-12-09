@@ -393,7 +393,19 @@ ring.addEventListener('pointermove', e => {
   else if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); }
 });
 ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
-ring.addEventListener('click', e => { const p = polar(e); if (p.r > R.band0 - 6 && p.r < R.img1 + 8) { const f = fAt(p.a); if (f >= 0) { focusOn(Math.floor(f)); activate(Math.floor(f)); } } });
+// Touch: dragging round the ring scrubs through it; a tap focuses a wedge, a second tap (or the centre) opens it.
+const T = { on: false, x: 0, y: 0, drag: false, focus: -1 };
+ring.addEventListener('pointerdown', e => { T.on = e.pointerType === 'touch'; if (T.on) { T.x = e.clientX; T.y = e.clientY; T.drag = false; T.focus = S.focus; try { ring.setPointerCapture(e.pointerId); } catch {} } });
+ring.addEventListener('pointermove', e => { if (T.on && Math.hypot(e.clientX - T.x, e.clientY - T.y) > 10) T.drag = true; });
+const touchEnd = e => { if (e.pointerType !== 'touch') return; ring.classList.remove('hot'); S.hover = false; S.fT = S.focus + .5; kick(); };
+ring.addEventListener('pointerup', touchEnd); ring.addEventListener('pointercancel', touchEnd);
+ring.addEventListener('click', e => {
+  if (T.on && T.drag) return;
+  const p = polar(e); if (!(p.r > R.band0 - 6 && p.r < R.img1 + 8)) return;
+  const i = Math.floor(fAt(p.a)); if (i < 0) return;
+  focusOn(i); S.fT = i + .5; kick();
+  if (!T.on || i === T.focus) activate(i);
+});
 core.addEventListener('click', () => { if (V.n) activate(S.focus); });
 let wheelT = 0;
 addEventListener('wheel', e => { if (theatreOpen() || !$('#sheet').hidden || e.target.closest('#panel')) return; const now = performance.now(); if (now - wheelT < 90) return; wheelT = now; step(e.deltaY + e.deltaX > 0 ? 1 : -1); }, { passive: true });
