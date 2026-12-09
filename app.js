@@ -499,7 +499,7 @@ $('#q').addEventListener('input', e => { clearTimeout(qT); const v = e.target.va
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(qT); search(e.target.value); e.target.blur(); } });
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || theatreOpen()) return; litAt(e.clientX, e.clientY); }, { passive: true });
 // The background is a close-packed field of dots, each with its own size. Dots near the mouse rise off the page and take the accent colour.
-const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 16, TH = 13.856, LR = 84; let litRaf = 0, litT = 0;
+const lit = $('#bgLit'), dots = $('#bgDots'), litCtx = lit.getContext('2d'), LIT = new Map(), TW = 16, TH = 13.856, LR = 130; let litRaf = 0, litT = 0;
 const dotR = (r, i) => { let h = Math.imul(r, 73856093) ^ Math.imul(i, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const t = (h >>> 0) % 1000 / 1000; return 1.35 + t * t * 7.5; };
 function litSize() {
   const d = Math.min(2, devicePixelRatio || 1), w = lit.clientWidth, hh = lit.clientHeight;
