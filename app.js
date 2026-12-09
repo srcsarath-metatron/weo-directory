@@ -225,7 +225,7 @@ document.querySelectorAll('#filters .tog').forEach(b => {
 { const b = $('#sortBtn'), paint = () => { b.textContent = SORTS.find(x => x[0] === SORT)[1]; b.setAttribute('aria-pressed', !!SORT); };
   b.addEventListener('click', () => { SORT = SORTS[(SORTS.findIndex(x => x[0] === SORT) + 1) % SORTS.length][0]; LS.set('weo.sort', SORT); paint(); if (V.level === 'list') refilter(); }); paint();
   const t = $('#themeBtn'), root = document.documentElement, tp = () => { const d = root.classList.contains('dark'); t.innerHTML = d ? ICON.sun : ICON.moon; t.title = d ? 'Light' : 'Dark'; t.setAttribute('aria-label', d ? 'Switch to light' : 'Switch to dark'); };
-  t.addEventListener('click', () => { LS.set('weo.theme', root.classList.toggle('dark') ? 'dark' : ''); tp(); }); tp();
+  t.addEventListener('click', () => { LS.set('weo.theme', root.classList.toggle('dark') ? 'dark' : ''); tp(); litSize(); }); tp();
   if (TEAM) $('#filters [data-f="ship"]').hidden = true; }
 
 function build() {
@@ -525,9 +525,18 @@ const dotR = (r, i) => { let h = Math.imul(r, 73856093) ^ Math.imul(i, 19349663)
 function litSize() {
   const d = Math.min(2, devicePixelRatio || 1), w = lit.clientWidth, hh = lit.clientHeight;
   for (const cv of [lit, dots]) { cv.width = w * d; cv.height = hh * d; cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
-  const c = dots.getContext('2d'); c.fillStyle = '#fff'; c.beginPath();
-  for (let r = 0; r * TH < hh + TH; r++) for (let i = 0, off = r & 1 ? TW / 2 : 0; i * TW < w + TW; i++) { const x = i * TW + off, y = r * TH; c.moveTo(x + dotR(r, i), y); c.arc(x, y, dotR(r, i), 0, 6.2832); }
-  c.fill();
+  // Three depths, drawn back to front: small dots lie far and faint, large ones float nearest and cast a soft shadow on those behind.
+  const c = dots.getContext('2d'), dark = document.documentElement.classList.contains('dark'), sh = dark ? '0,0,0' : '70,90,140';
+  const Z = dark ? [[0, 6, .03, 0, 0, 0], [6, 11, .055, 6, 3, .5], [11, 99, .09, 16, 8, .7]] : [[0, 6, .26, 0, 0, 0], [6, 11, .5, 5, 2.5, .16], [11, 99, .82, 16, 8, .3]];
+  c.clearRect(0, 0, w, hh);
+  for (const [lo, hi, a, blur, dy, sa] of Z) {
+    c.fillStyle = `rgba(255,255,255,${a})`; c.shadowColor = `rgba(${sh},${sa})`; c.shadowBlur = blur * d; c.shadowOffsetX = dy * .5 * d; c.shadowOffsetY = dy * d;
+    for (let r = 0; r * TH < hh + TH; r++) for (let i = 0, off = r & 1 ? TW / 2 : 0; i * TW < w + TW; i++) {
+      const rad = dotR(r, i); if (rad < lo || rad >= hi) continue;
+      c.beginPath(); c.arc(i * TW + off, r * TH, rad, 0, 6.2832); c.fill();
+    }
+  }
+  c.shadowColor = 'transparent';
 }
 litSize(); addEventListener('resize', litSize);
 function litAt(cx, cy) {
