@@ -325,14 +325,15 @@ function focusOn(i, force) {
   S.edit = false; renderCore(n); renderPanel(n);
 }
 
-let pvT = 0, idT = 0;
+let pvT = 0, idT = 0, idC = null;
+const playable = n => n.kind === 'video' || !!streamUrl(n);
 // With no clip selected (the collections dial), the centre plays clips picked at random from the whole library, muted, a few seconds each.
-function idleNext() {
-  clearTimeout(idT); idT = 0;
+function idleNext(c) {
+  clearTimeout(idT); idT = 0; idC = c || null;
   if (V.level === 'list' || theatreOpen() || REDUCED) return;
-  idT = setTimeout(idleNext, 9000);
+  idT = setTimeout(() => idleNext(), c ? 2147483647 : 9000);
   if (document.hidden) return;
-  const pool = ITEMS.filter(n => n.kind === 'video' || streamUrl(n)); if (!pool.length) { clearTimeout(idT); idT = 0; return; }
+  const pool = c ? [c] : ITEMS.filter(playable); if (!pool.length) { clearTimeout(idT); idT = 0; return; }
   const n = pool[Math.random() * pool.length | 0], v = lensVid;
   v.classList.remove('on'); lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none'; lensGlyph.innerHTML = '';
   document.body.classList.add('idle');
@@ -341,7 +342,7 @@ function idleNext() {
   v.play().then(() => { if (idT) v.classList.add('on'); }).catch(() => {});
 }
 const streamUrl = n => TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
-function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
+function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; idC = null; document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
 function renderCore(n) {
   const i = S.focus, list = V.level === 'list';
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
@@ -350,17 +351,23 @@ function renderCore(n) {
   if (list || !idT) stopPreview();
   const hot = S.hot && !ARC, url = !list ? '' : n.kind === 'video' ? n.url : hot ? streamUrl(n) : '';   // Drive clips preview on mouse hover only
   document.body.classList.toggle('vid', list && (n.kind === 'video' || !!streamUrl(n)));
-  if (!list) { setWave(null); if (!idT) idleNext(); return; }
+  if (!list) { setWave(null);
+    const its = hot && n.type === 'coll' ? n.items || ITEMS.filter(x => x.folder === n.id) : [], c = its.find(x => x.poster && x.poster === n.poster && playable(x)) || its.find(playable) || null;
+    if (c ? c !== idC : idC || !idT) idleNext(c);
+    return; }
   lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
   lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
   setWave(n.wave || null, 0);
   if (!url || theatreOpen()) return;
   pvT = setTimeout(() => {
-    const v = S.hot && !ARC ? wedgeVid : lensVid;      // under the pointer the clip plays in its own wedge
-    v.muted = S.muted; v.src = url;
-    v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
-    const go = () => v.play().then(() => { v.classList.add('on'); kick(); });
-    go().catch(() => { v.muted = true; go().catch(() => {}); });
+    const play = (v, quiet) => {
+      v.muted = quiet || S.muted; v.src = url;
+      v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
+      const go = () => v.play().then(() => { v.classList.add('on'); kick(); });
+      go().catch(() => { v.muted = true; go().catch(() => {}); });
+    };
+    play(lensVid);                                   // the clip plays in the centre...
+    if (S.hot && !ARC) play(wedgeVid, true);         // ...and, under the pointer, silently in its own wedge too
   }, n.kind === 'video' ? 240 : 450);
 }
 [lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration && !idT) setPlayed(v.currentTime / v.duration); }));
@@ -458,10 +465,10 @@ ring.addEventListener('pointermove', e => {
   const p = polar(e), inRing = p.r > R.band0 - 6 && p.r < R.img1 + 8, f = inRing ? fAt(p.a) : -1;
   const was = S.hot, at = S.focus; ring.classList.toggle('hot', f >= 0); S.hot = f >= 0 && e.pointerType === 'mouse';
   if (f >= 0) { S.hover = true; S.fT = f; focusOn(Math.floor(f)); kick(); }
-  if (was !== S.hot && at === S.focus && V.level === 'list' && V.nodes[at]) renderCore(V.nodes[at]);
+  if (was !== S.hot && at === S.focus && V.nodes[at]) renderCore(V.nodes[at]);
   else if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); }
 });
-ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hot) { S.hot = false; if (V.level === 'list' && V.nodes[S.focus]) renderCore(V.nodes[S.focus]); } kick(); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
+ring.addEventListener('pointerleave', () => { ring.classList.remove('hot'); if (S.hot) { S.hot = false; if (V.nodes[S.focus]) renderCore(V.nodes[S.focus]); } kick(); if (S.hover) { S.hover = false; S.fT = S.focus + .5; kick(); } });
 // Touch: dragging round the ring scrubs through it; a tap focuses a wedge, a second tap (or the centre) opens it.
 const T = { on: false, x: 0, y: 0, drag: false, focus: -1 };
 ring.addEventListener('pointerdown', e => { T.on = ARC || e.pointerType === 'touch'; T.down = true; if (T.on) { T.x = e.clientX; T.y = e.clientY; T.drag = false; T.focus = S.focus; T.f0 = S.focus + .5; try { ring.setPointerCapture(e.pointerId); } catch {} } });
