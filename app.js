@@ -560,14 +560,19 @@ function litSize() {
   });
 }
 litSize(); addEventListener('resize', litSize);
+// Lighting spreads like a ripple: the dot under the pointer wakes first, its neighbours a moment later the further out they sit,
+// each with a little timing of its own, and every dot eases up to its brightness rather than snapping on.
+const RIPPLE = 260, JIT = 70;   // ms for the wave to reach the edge of the lit area; per-dot scatter
 function litAt(cx, cy) {
+  const now = performance.now();
   const x = cx + 24 + (cx / innerWidth - .5) * 12, y = cy + 24 + (cy / innerHeight - .5) * 12;   // into the background's own space (it drifts against the pointer)
   for (let r = Math.max(0, Math.floor((y - LR) / TH)); r <= Math.ceil((y + LR) / TH); r++) {
     const off = r & 1 ? TW / 2 : 0;
     for (let i = Math.max(0, Math.floor((x - LR) / TW) - 1); i <= Math.ceil((x + LR) / TW); i++) {
       const rad = dotR(r, i), z = zOf(rad), px = i * TW + off, py = r * TH, d = Math.hypot(px - PX * ZF[z] - x, py - PY * ZF[z] - y); if (d > LR) continue;
       const k = Math.pow(1 - d / LR, 1.6), key = r + ',' + i, o = LIT.get(key);
-      if (!o) LIT.set(key, { e: k, x: px, y: py, rad, z }); else if (k > o.e) o.e = k;
+      const core = d < TW * .8, at = core ? now : now + (d / LR) * RIPPLE + (((r * 7919 + i * 104729) >>> 0) % 997) / 997 * JIT * (d / LR);   // the dot under the pointer lights at once
+      if (!o) LIT.set(key, { e: core ? k * .7 : 0, k, at, x: px, y: py, rad, z }); else { if (k > o.k) o.k = k; if (at < o.at) o.at = at; if (core && o.e < k * .7) o.e = k * .7; }
     }
   }
   if (!litRaf) { litT = 0; litRaf = requestAnimationFrame(litDraw); }
@@ -587,20 +592,21 @@ function glowFor(r, accent) {
 }
 function litDraw(ts) {
   litRaf = 0; const dt = litT ? Math.min(64, ts - litT) : 16; litT = ts;
-  const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.93, dt / 16);
+  const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.935, dt / 16), rise = 1 - Math.pow(.8, dt / 16);
   c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
   if (ts - GLOW.at > 250) { GLOW.at = ts; GLOW.cur = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; }   // read the colour a few times a second, not every frame
   const accent = GLOW.cur; c.strokeStyle = accent; c.lineWidth = 1.6;
   const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
   c.fillStyle = dark ? '#000' : '#5b6b8f';       // shadows first, where each dot was
-  for (const o of LIT.values()) { o.X = o.x - PX * ZF[o.z]; o.Y = o.y - PY * ZF[o.z]; disc(o.X + o.e * 3, o.Y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
+  for (const o of LIT.values()) { o.X = o.x - PX * ZF[o.z]; o.Y = o.y - PY * ZF[o.z]; if (ts < o.at) continue; o.e += (o.k - o.e) * rise; o.k *= fade; disc(o.X + o.e * 3, o.Y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
   for (const [key, o] of LIT) {                   // then the dot itself, up and to the left, a little larger
+    if (ts < o.at) continue;
+    if (o.e < .015 && o.k < .015) { LIT.delete(key); continue; }
     const x = o.X - o.e * 2, y = o.Y - o.e * 4.5, rr = o.rad * (1 + o.e * .35) + o.e * 1.2; disc(x, y, rr);
     c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();
     c.globalAlpha = o.e * (dark ? .45 : .35); c.fillStyle = accent; c.fill();
     c.globalAlpha = Math.min(1, o.e * 2.2); c.stroke();   // the rim, in the hovered wedge's own colour...
     const sp = glowFor(rr, accent), q = rr / sp.R, half = (sp.R + GP) * q; c.globalAlpha = Math.min(1, o.e * 1.6); c.drawImage(sp.cv, x - half, y - half, half * 2, half * 2);   // ...and its glow
-    o.e *= fade; if (o.e < .015) LIT.delete(key);
   }
   c.globalAlpha = 1;
   if (LIT.size) litRaf = requestAnimationFrame(litDraw); else c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
