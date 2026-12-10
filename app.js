@@ -85,7 +85,7 @@ const driveLink = id => `https://drive.google.com/file/d/${id}/view?usp=sharing`
 function localNode(it) {
   const c = collById[it.folder] || {};
   return { type: 'item', src: 'local', id: it.id, kind: it.kind, title: it.title, summary: it.summary, tags: it.tags || [],
-    file: it.file, path: it.path, url: '../' + enc(it.path), poster: it.poster ? enc(it.poster) : '', dur: it.dur, w: it.w, h: it.h,
+    file: it.file, path: it.path, url: '../' + enc(it.path), poster: it.poster ? enc(it.poster) : '', posterHi: it.posterHi ? enc(it.posterHi) : '', dur: it.dur, w: it.w, h: it.h,
     ratio: it.ratio || (/9x16/.test(it.file) ? '9:16' : '16:9'), size: it.size, date: it.mtime, audio: it.audio, wave: it.wave,
     color: c.color, ink: c.ink, coll: c.label || it.folder, folder: it.folder, driveId: it.driveId || DRIVE_OF[it.path] || '',
     ...(TEAM && { kind: it.kind === 'video' ? 'drive-video' : 'drive-file', url: `https://drive.google.com/file/d/${it.driveId}/preview` }) };
@@ -192,7 +192,7 @@ function setView(level, nodes, parent, focus = 0) {
   V.step = Math.min(40, 360 / N); V.wrap = N * V.step > 359.9; V.start = V.wrap ? -V.step / 2 : -N * V.step / 2;
   const total = N * V.step, target = clamp(Math.max(V.step * 1.22, 27), 0, 48), c = 2.88;
   V.A = N < 2 ? 0 : clamp((target * N / total - 1) / Math.max(.2, 1 - target * c / total), 0, 3.2);
-  build();
+  build(); loadImgs(focus);
   S.focus = -1; S.hover = false; S.hot = false; S.edit = false;
   S.f = S.fT = clamp(focus, 0, N - 1) + .5; S.enter = REDUCED ? 1 : 0; S.t0 = 0;
   document.body.classList.toggle('list', level === 'list');
@@ -229,12 +229,20 @@ document.querySelectorAll('#filters .tog').forEach(b => {
   t.addEventListener('click', () => { LS.set('weo.theme', root.classList.toggle('dark') ? 'dark' : ''); tp(); litSize(); }); tp();
   if (TEAM) $('#filters [data-f="ship"]').hidden = true; }
 
+let imgT = 0;
+function loadImgs(f) {
+  clearTimeout(imgT);
+  const order = V.els.map((o, i) => i).sort((a, b) => ringDist(a, f) - ringDist(b, f)), set = i => { const o = V.els[i]; if (o && o.img && !o.img.getAttribute('href')) o.img.setAttribute('href', V.nodes[i].poster); };
+  order.slice(0, 9).forEach(set);
+  imgT = setTimeout(() => order.slice(9).forEach(set), 160);
+}
+const ringDist = (a, b) => { const d = Math.abs(a - b); return V.wrap ? Math.min(d, V.n - d) : d; };
 function build() {
   gW.textContent = ''; V.els = [];
   V.nodes.forEach((n, i) => {
     const g = svg('g', { class: 'w' }, gW), o = { g };
     const cp = svg('clipPath', { id: 'cp' + i }, g); o.cp = svg('path', {}, cp);
-    if (n.poster) { o.img = svg('image', { href: n.poster, 'clip-path': `url(#cp${i})`, preserveAspectRatio: 'xMidYMid slice' }, g); o.img.addEventListener('error', () => { o.img.remove(); o.img = null; o.blank.style.display = ''; o.gl.style.display = ''; }); }
+    if (n.poster) { o.img = svg('image', { 'clip-path': `url(#cp${i})`, preserveAspectRatio: 'xMidYMid slice' }, g); o.img.addEventListener('error', () => { o.img.remove(); o.img = null; o.blank.style.display = ''; o.gl.style.display = ''; }); }
     o.blank = svg('path', { class: 'blank' }, g); o.gl = svg('path', { class: 'glyph', d: GLYPH[n.glyph || (n.kind === 'page' ? 'page' : 'file')] }, g);
     if (n.poster) { o.blank.style.display = 'none'; o.gl.style.display = 'none'; }
     o.veil = svg('path', { class: 'veil' }, g);
@@ -564,19 +572,34 @@ function litAt(cx, cy) {
   }
   if (!litRaf) { litT = 0; litRaf = requestAnimationFrame(litDraw); }
 }
+// The rim glow is drawn once per size and colour into a small sprite and stamped, instead of asking the canvas to blur every lit dot on every frame.
+const GLOW = { accent: '', at: 0, spr: [] }, GB = [4, 7, 10, 14, 19, 26], GP = 18;   // sprite radii (css px) and glow reach
+function glowFor(r, accent) {
+  if (GLOW.accent !== accent) { GLOW.accent = accent; GLOW.spr = []; }
+  let k = 0; while (k < GB.length - 1 && GB[k] < r) k++;
+  if (!GLOW.spr[k]) {
+    const R = GB[k], S = Math.ceil((R + GP) * 2 * DPR), cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d'); g.scale(DPR, DPR); g.strokeStyle = accent; g.lineWidth = 1.6; g.shadowColor = accent; g.shadowBlur = 14 * DPR;
+    g.beginPath(); g.arc(R + GP, R + GP, R, 0, 6.2832); g.stroke(); g.stroke();
+    GLOW.spr[k] = { cv, R };
+  }
+  return GLOW.spr[k];
+}
 function litDraw(ts) {
   litRaf = 0; const dt = litT ? Math.min(64, ts - litT) : 16; litT = ts;
   const c = litCtx, dark = document.documentElement.classList.contains('dark'), fade = Math.pow(.93, dt / 16);
   c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; c.strokeStyle = accent; c.lineWidth = 1.6;
+  if (ts - GLOW.at > 250) { GLOW.at = ts; GLOW.cur = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3A95F2'; }   // read the colour a few times a second, not every frame
+  const accent = GLOW.cur; c.strokeStyle = accent; c.lineWidth = 1.6;
   const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 6.2832); };
   c.fillStyle = dark ? '#000' : '#5b6b8f';       // shadows first, where each dot was
   for (const o of LIT.values()) { o.X = o.x - PX * ZF[o.z]; o.Y = o.y - PY * ZF[o.z]; disc(o.X + o.e * 3, o.Y + o.e * 5, o.rad + o.e); c.globalAlpha = o.e * (dark ? .55 : .3); c.fill(); }
   for (const [key, o] of LIT) {                   // then the dot itself, up and to the left, a little larger
-    disc(o.X - o.e * 2, o.Y - o.e * 4.5, o.rad * (1 + o.e * .35) + o.e * 1.2);
+    const x = o.X - o.e * 2, y = o.Y - o.e * 4.5, rr = o.rad * (1 + o.e * .35) + o.e * 1.2; disc(x, y, rr);
     c.globalAlpha = Math.min(1, o.e * 1.8); c.fillStyle = dark ? '#1a2133' : '#f6f8fb'; c.fill();
     c.globalAlpha = o.e * (dark ? .45 : .35); c.fillStyle = accent; c.fill();
-    c.globalAlpha = Math.min(1, o.e * 2.2); c.shadowColor = accent; c.shadowBlur = (6 + o.e * 16) * DPR; c.stroke(); c.stroke(); c.shadowBlur = 0;   // the rim glows in the hovered wedge's own colour
+    c.globalAlpha = Math.min(1, o.e * 2.2); c.stroke();   // the rim, in the hovered wedge's own colour...
+    const sp = glowFor(rr, accent), q = rr / sp.R, half = (sp.R + GP) * q; c.globalAlpha = Math.min(1, o.e * 1.6); c.drawImage(sp.cv, x - half, y - half, half * 2, half * 2);   // ...and its glow
     o.e *= fade; if (o.e < .015) LIT.delete(key);
   }
   c.globalAlpha = 1;
@@ -599,7 +622,7 @@ function thFill(i) {
   const frame = () => { const f = h('iframe', n.ratio === '9:16' ? 'r916' : 'r169'); f.src = n.url; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = n.title; return f; };
   let m;
   if (n.kind === 'video' || stream) {
-    m = h('video', n.ratio === '9:16' ? 'r916' : 'r169'); m.src = stream || n.url; m.controls = true; m.autoplay = true; m.playsInline = true; m.loop = false; if (n.poster) m.poster = n.poster;
+    m = h('video', n.ratio === '9:16' ? 'r916' : 'r169'); m.src = stream || n.url; m.controls = true; m.autoplay = true; m.playsInline = true; m.loop = false; if (n.poster) m.poster = n.posterHi || n.poster;
     const busy = on => () => { if (m.isConnected || on) thStage.classList.toggle('load', on); }; thStage.classList.add('load');
     m.addEventListener('playing', busy(false)); m.addEventListener('canplay', busy(false)); m.addEventListener('error', busy(false)); m.addEventListener('waiting', busy(true));
     if (stream) m.addEventListener('error', () => { if (m.isConnected) m.replaceWith(frame()); }, { once: true });
