@@ -259,7 +259,7 @@ function build() {
 /* ---------- phones: the dial becomes an arc on the right edge ---------- */
 // The circle's centre sits off-screen to the right; the focused wedge is always turned to nine o'clock,
 // later clips run downwards, and a vertical drag turns the arc.
-const mqArc = matchMedia('(max-width: 700px) and (orientation: portrait)'); let ARC = mqArc.matches; const TOUCHY = matchMedia('(hover: none)').matches;   // no mouse: the selected wedge counts as the hovered one
+const mqArc = matchMedia('(max-width: 700px) and (orientation: portrait)'); let ARC = mqArc.matches;
 document.body.classList.toggle('arc', ARC);
 mqArc.addEventListener('change', () => { ARC = mqArc.matches; document.body.classList.toggle('arc', ARC); S.hover = false; S.fT = Math.max(0, S.focus) + .5; kick(); });
 
@@ -348,19 +348,22 @@ function idleNext(c) {
   const n = pool[Math.random() * pool.length | 0], v = lensVid;
   v.classList.remove('on'); nowCap.classList.remove('on'); lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none'; lensGlyph.innerHTML = '';
   document.body.classList.add('idle');
-  v.muted = true; v.src = n.kind === 'video' ? n.url : streamUrl(n);
+  v.muted = true; v.src = n.kind === 'video' ? n.url : streamUrl(n); delete v.dataset.u;
   v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
   v.play().then(() => { if (!idT) return; v.classList.add('on'); nowCap._n = n; nowCap.innerHTML = ICON.play + '<span></span>'; nowCap.lastChild.textContent = n.title; nowCap.classList.add('on'); }).catch(() => {});
 }
 const streamUrl = n => TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
-function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; idC = null; nowCap.classList.remove('on'); document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
+function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; idC = null; nowCap.classList.remove('on'); document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); delete lensVid.dataset.u; if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
 function renderCore(n) {
   const i = S.focus, list = V.level === 'list';
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
   $('#name').textContent = list ? n.title : n.label;
   $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
-  if (list || !idT) stopPreview();
-  const hot = S.hot && !ARC; let clip = n, url = !list ? '' : n.kind === 'video' ? n.url : hot || ARC || TOUCHY ? streamUrl(n) : '';   // Drive clips preview under the mouse, or when selected by touch
+  const hot = S.hot && !ARC; let clip = n, url = !list ? '' : n.kind === 'video' ? n.url : streamUrl(n);   // the selected clip always plays, hovered or not
+  // Pointer moving on or off the same clip: the centre keeps playing; only the copy in the wedge starts or stops.
+  const same = list && !ARC && url && lensVid.dataset.u === url && !lensVid.paused;
+  if (same) { clearTimeout(pvT); if (wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
+  else if (list || !idT) stopPreview();
   document.body.classList.toggle('vid', list && (n.kind === 'video' || !!streamUrl(n)));
   if (!list) { setWave(null);
     const its = (hot || ARC) && n.type === 'coll' ? n.items || ITEMS.filter(x => x.folder === n.id) : [], c = its.find(x => x.poster && x.poster === n.poster && playable(x)) || its.find(playable) || null;
@@ -374,15 +377,15 @@ function renderCore(n) {
   if (!url || theatreOpen()) return;
   pvT = setTimeout(() => {
     const play = (v, quiet) => {
-      v.muted = quiet || S.muted; v.src = url;
+      v.muted = quiet || S.muted; v.src = url; v.dataset.u = url;
       v.onloadedmetadata = () => { if (clip.dur > 12) { try { v.currentTime = Math.min(clip.dur * .18, 7); } catch {} } };
       const go = () => v.play().then(() => { v.classList.add('on'); kick(); });
       go().catch(() => { v.muted = true; go().catch(() => {}); });
     };
     if (ARC) return play(wedgeVid, true);            // phone: silently in the selected wedge
-    play(lensVid);                                   // the clip plays in the centre...
+    if (!same) play(lensVid);                        // the clip plays in the centre...
     if (S.hot && clip.kind === 'video') play(wedgeVid, true);   // ...and, under the pointer, silently in its own wedge too (local files only: a Drive clip streams once)
-  }, clip.kind === 'video' ? 240 : 450);
+  }, same ? 0 : clip.kind === 'video' ? 240 : 450);
 }
 [lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration && !idT) setPlayed(v.currentTime / v.duration); }));
 function paintMute() { $('#mute').innerHTML = S.muted ? ICON.off : ICON.on; }
