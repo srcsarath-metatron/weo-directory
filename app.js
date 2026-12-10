@@ -48,6 +48,7 @@ const ICON = {
   page: '<svg viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
   drive: '<svg viewBox="0 0 24 24"><path d="M9 4h6l6 10.5-3 5.5H6l-3-5.5z"/><path d="M9 4l6 10.5M3 14.5h12M15 4L9 14.5"/></svg>',
   file: '<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 016.5 5H15"/></svg>',
   pen: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>',
@@ -326,23 +327,25 @@ function focusOn(i, force) {
 }
 
 let pvT = 0, idT = 0, idC = null;
+const nowCap = h('button', 'nowCap'); nowCap.type = 'button'; nowCap.title = 'Open this clip'; core.appendChild(nowCap);
+nowCap.addEventListener('click', e => { e.stopPropagation(); if (nowCap._n) openItem(nowCap._n); });
 const playable = n => n.kind === 'video' || !!streamUrl(n);
 // With no clip selected (the collections dial), the centre plays clips picked at random from the whole library, muted, a few seconds each.
 function idleNext(c) {
   clearTimeout(idT); idT = 0; idC = c || null;
   if (V.level === 'list' || theatreOpen() || REDUCED || ARC) return;
-  idT = setTimeout(() => idleNext(), c ? 2147483647 : 9000);
+  idT = setTimeout(() => idleNext(), c ? 2147483647 : 20000);
   if (document.hidden) return;
   const pool = c ? [c] : ITEMS.filter(playable); if (!pool.length) { clearTimeout(idT); idT = 0; return; }
   const n = pool[Math.random() * pool.length | 0], v = lensVid;
-  v.classList.remove('on'); lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none'; lensGlyph.innerHTML = '';
+  v.classList.remove('on'); nowCap.classList.remove('on'); lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none'; lensGlyph.innerHTML = '';
   document.body.classList.add('idle');
   v.muted = true; v.src = n.kind === 'video' ? n.url : streamUrl(n);
   v.onloadedmetadata = () => { if (n.dur > 12) { try { v.currentTime = Math.min(n.dur * .18, 7); } catch {} } };
-  v.play().then(() => { if (idT) v.classList.add('on'); }).catch(() => {});
+  v.play().then(() => { if (!idT) return; v.classList.add('on'); nowCap._n = n; nowCap.innerHTML = ICON.play + '<span></span>'; nowCap.lastChild.textContent = n.title; nowCap.classList.add('on'); }).catch(() => {});
 }
 const streamUrl = n => TEAM && TEAM.key && n.kind === 'drive-video' ? `https://www.googleapis.com/drive/v3/files/${n.driveId}?alt=media&key=${encodeURIComponent(TEAM.key)}` : '';
-function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; idC = null; document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
+function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; idC = null; nowCap.classList.remove('on'); document.body.classList.remove('idle'); lensVid.classList.remove('on'); lensVid.pause(); if (wedgeVid.classList.contains('on') || wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
 function renderCore(n) {
   const i = S.focus, list = V.level === 'list';
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
@@ -370,7 +373,7 @@ function renderCore(n) {
     };
     if (ARC) return play(wedgeVid, true);            // phone: silently in the selected wedge
     play(lensVid);                                   // the clip plays in the centre...
-    if (S.hot) play(wedgeVid, true);                 // ...and, under the pointer, silently in its own wedge too
+    if (S.hot && clip.kind === 'video') play(wedgeVid, true);   // ...and, under the pointer, silently in its own wedge too (local files only: a Drive clip streams once)
   }, clip.kind === 'video' ? 240 : 450);
 }
 [lensVid, wedgeVid].forEach(v => v.addEventListener('timeupdate', () => { if (v.duration && !idT) setPlayed(v.currentTime / v.duration); }));
@@ -399,6 +402,7 @@ function renderPanel(n) {
     if (n.note) add(h('div', 'note', n.note));
     if (n.type === 'coll') { const m = h('div', 'meta'); [`${n.count} ${n.count === 1 ? 'item' : 'items'}`, n.dur ? fmtLong(n.dur) : '', fmtSize(n.size)].filter(Boolean).forEach(x => m.appendChild(h('span', '', x))); add(m); if (!n.items) add(h('div', 'file', n.id)); }
     const act = h('div', 'actions'), b = h('button', 'pill primary nx'); b.innerHTML = `<span>${n.type === 'add' ? 'Add' : 'Open'}</span>` + NEXT; b.type = 'button'; b.addEventListener('click', () => activate(S.focus)); act.appendChild(b);
+    if (n.id === 'stars' && SHARE) act.appendChild(iconBtn('link', 'Copy a link to this shortlist', e => { const btn = e.currentTarget; if (navigator.clipboard) navigator.clipboard.writeText(shortlistLink(n.items)).then(() => flash(btn)).catch(() => {}); }));
     if (n.type === 'drive') { if (!n.src.baked) act.appendChild(iconBtn('sync', 'Refresh from Drive', () => loadDrive(n.src, true))); act.appendChild(iconBtn('out', 'Open in Google Drive', () => window.open(`https://drive.google.com/drive/folders/${n.src.id}`, '_blank', 'noopener'))); }
     add(act); return;
   }
@@ -618,6 +622,10 @@ function thFill(i) {
   if (n.kind === 'video' || n.kind === 'drive-video') { const ab = h('button', 'pill share auto'); ab.type = 'button'; ab.title = 'Play the next clip when this one ends';
     const paint = () => { ab.innerHTML = ICON.play + `<span>Autoplay ${AUTONEXT ? 'on' : 'off'}</span>`; ab.setAttribute('aria-pressed', AUTONEXT); };
     ab.addEventListener('click', e => { e.stopPropagation(); AUTONEXT = !AUTONEXT; LS.set('weo.autonext', AUTONEXT); paint(); }); paint(); row.appendChild(ab); }
+  const dl = n.kind === 'video' ? n.url : n.driveId && /^drive-/.test(n.kind) ? `https://drive.google.com/uc?export=download&id=${n.driveId}` : '';
+  if (dl) { const a = h('a', 'pill share'); a.href = dl; a.title = 'Download the file'; a.innerHTML = ICON.dl + '<span>Download</span>';
+    if (n.kind === 'video') a.download = n.file; else { a.target = '_blank'; a.rel = 'noopener'; }
+    a.addEventListener('click', e => e.stopPropagation()); row.appendChild(a); }
   if (clipLink(n)) { const b = h('button', 'pill share'); b.type = 'button'; b.title = copyTitle; b.innerHTML = ICON.link + '<span>Copy link</span>';
     b.addEventListener('click', e => { e.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText(clipLink(n)).then(() => { b.lastChild.textContent = 'Copied'; setTimeout(() => { b.lastChild.textContent = 'Copy link'; }, 1200); }).catch(() => {}); });
     row.appendChild(b); }
@@ -740,7 +748,14 @@ if (TEAM) { $('#srcBtn').hidden = true; if (TEAM.key) teamSync(); }
 // A link ending in #clip-name opens the site on that clip, in its collection, with the player up.
 function openHash() {
   let k = ''; try { k = decodeURIComponent(location.hash.slice(1)); } catch {} if (!k) return;
-  const it = SLUG[k] || ITEMS.find(x => x.id === k); if (!it) return;
+  if (k.startsWith('list=')) {
+    const its = k.slice(5).split(',').map(x => SLUG[x] || ITEMS.find(y => y.id === x)).filter(Boolean); if (!its.length) return;
+    if (theatreOpen()) closeTheatre();
+    V.all = its; setView('list', its.map(withNotes), { type: 'coll', id: 'shared', label: 'Shared shortlist', color: '#F7C62B', ink: '#8A6200', items: its, count: its.length }, 0); return;
+  }
+  const it = SLUG[k] || ITEMS.find(x => x.id === k); if (it) openItem(it);
+}
+function openItem(it) {
   if (theatreOpen() && V.nodes[thIdx] && V.nodes[thIdx].id === it.id) return;
   const list = ITEMS.filter(x => x.folder === it.folder), home = homeNodes(), hi = home.findIndex(n => n.id === it.folder);
   if (hi >= 0) S.homeFocus = hi;
@@ -749,6 +764,7 @@ function openHash() {
   openTheatre(i);
 }
 addEventListener('hashchange', openHash);
+const shortlistLink = its => location.origin + location.pathname + '#list=' + its.map(slugOf).filter(Boolean).map(encodeURIComponent).join(',');
 addEventListener('resize', kick);
 goHome(); openHash();
 window.WEO = { V, S, search, goHome, activate, step };   // handy in the console
