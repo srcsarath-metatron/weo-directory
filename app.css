@@ -157,6 +157,18 @@ body.arc #hoverGlow,body.arc .w .rim{display:none}
 #mute{position:absolute;right:15%;bottom:9%;opacity:0;pointer-events:none;transition:opacity .45s}
 body.list #lens,body.idle #lens{transform:translate(-50%,-55%) scale(1);opacity:1}
 body.list #plate,body.idle #plate{transform:translateY(27cqw)}
+/* text morph: the old words swell and blur away while the new ones condense, and an alpha threshold melts the two together */
+.mw{display:block;position:relative}
+.mw.morph{filter:url(#tmGoo)}
+.mi{display:block}
+#name .mi,#panel h1 .mi{overflow:hidden;text-overflow:ellipsis}
+.mi.go{animation:tmIn .6s var(--ease-portal) both}
+.mo{position:absolute;left:50%;top:50%;white-space:nowrap;pointer-events:none;animation:tmOut .6s var(--ease-portal) both}
+.mw.l .mi.go{transform-origin:0 50%}
+.mw.l .mo{left:0;top:0;right:0;white-space:normal;transform-origin:0 50%;animation-name:tmOutL}
+@keyframes tmIn{from{opacity:0;filter:blur(14px);transform:scale(.8)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes tmOut{from{opacity:1;filter:blur(0);transform:translate(-50%,-50%) scale(1)}to{opacity:0;filter:blur(14px);transform:translate(-50%,-50%) scale(1.2)}}
+@keyframes tmOutL{from{opacity:1;filter:blur(0);transform:scale(1)}to{opacity:0;filter:blur(14px);transform:scale(1.2)}}
 body.list #name,body.idle #name{font-size:clamp(12px,4.6cqw,24px)}
 body.list #eyebrow,body.idle #eyebrow{top:5.2%}
 body.list #sub,body.idle #sub{display:none}
