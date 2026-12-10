@@ -211,7 +211,7 @@ function openList(nodes, parent) {
 }
 function emptyList(parent, title, hint) {
   setView('list', [], parent); document.body.classList.remove('vid'); lens.style.backgroundImage = 'none'; lensGlyph.innerHTML = '';
-  $('#eyebrow').textContent = parent.label; setName('Nothing found'); panel.textContent = '';
+  $('#eyebrow').textContent = parent.label; $('#name').textContent = 'Nothing found'; panel.textContent = '';
   panel.appendChild(h('div', 'eyebrow', parent.label)); panel.appendChild(h('h1', '', title)); panel.appendChild(h('p', '', hint));
 }
 function refilter() { if (V.level === 'home') goHome(); else if (V.level === 'groups') V.regroup(); else if (V.parent.search) search($('#q').value); else openList(V.all, V.parent); }
@@ -325,24 +325,6 @@ function focusOn(i, force) {
   S.edit = false; renderCore(n); renderPanel(n);
 }
 
-// The name in the centre morphs from one title to the next: the old one swells and blurs away while the new one condenses out of the blur,
-// and an alpha threshold over both makes the two melt into each other instead of cross-fading.
-document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tmGoo"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 25 -9" result="goo"/><feComposite in="SourceGraphic" in2="goo" operator="atop"/></filter></svg>');
-// morphText(host, to, from, left): host shows `to`; if it was showing something else (or `from` says what stood there before), the change morphs.
-function morphText(host, t, from, left) {
-  let box = host.firstElementChild; if (!box || !box.classList.contains('mw')) { box = h('span', 'mw' + (left ? ' l' : '')); host.textContent = ''; host.appendChild(box); }
-  if (host._t === t) return;
-  if (host._t == null && from != null && from !== t) box.appendChild(h('span', 'mi', from));
-  const old = box.querySelector('.mi'); host._t = t; host.setAttribute('aria-label', t);
-  box.querySelectorAll('.mo').forEach(x => x.remove());
-  const el = h('span', 'mi', t);
-  if (REDUCED || !old) { box.textContent = ''; box.appendChild(el); return; }
-  old.className = 'mo'; box.appendChild(el); box.classList.add('morph'); el.classList.add('go');
-  el.addEventListener('animationend', () => { el.classList.remove('go'); box.querySelectorAll('.mo').forEach(x => x.remove()); if (box.lastChild === el) box.classList.remove('morph'); }, { once: true });
-}
-const setName = t => morphText($('#name'), t);
-let panelT = null;      // the title the panel last showed, so a rebuilt panel can morph from it
-const panelTitle = t => { const e = h('h1'); morphText(e, t, panelT, true); panelT = t; return e; };
 let pvT = 0, idT = 0, idC = null;
 const playable = n => n.kind === 'video' || !!streamUrl(n);
 // With no clip selected (the collections dial), the centre plays clips picked at random from the whole library, muted, a few seconds each.
@@ -364,7 +346,7 @@ function stopPreview() { clearTimeout(pvT); clearTimeout(idT); idT = 0; idC = nu
 function renderCore(n) {
   const i = S.focus, list = V.level === 'list';
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
-  setName(list ? n.title : n.label);
+  $('#name').textContent = list ? n.title : n.label;
   $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
   if (list || !idT) stopPreview();
   const hot = S.hot && !ARC; let clip = n, url = !list ? '' : n.kind === 'video' ? n.url : hot || ARC || TOUCHY ? streamUrl(n) : '';   // Drive clips preview under the mouse, or when selected by touch
@@ -412,7 +394,7 @@ function renderPanel(n) {
   const eb = h('div', 'eyebrow'), add = e => panel.appendChild(e);
   if (V.level !== 'list') {
     eb.innerHTML = n.type === 'coll' ? `${n.of || 'Collection'} <b>${pad2(n.n)}</b> / ${pad2(n.total)}` : 'Google Drive'; add(eb);
-    add(panelTitle(n.type === 'add' ? 'Add a folder' : n.label));
+    add(h('h1', '', n.type === 'add' ? 'Add a folder' : n.label));
     if (n.blurb) add(h('p', '', n.blurb));
     if (n.note) add(h('div', 'note', n.note));
     if (n.type === 'coll') { const m = h('div', 'meta'); [`${n.count} ${n.count === 1 ? 'item' : 'items'}`, n.dur ? fmtLong(n.dur) : '', fmtSize(n.size)].filter(Boolean).forEach(x => m.appendChild(h('span', '', x))); add(m); if (!n.items) add(h('div', 'file', n.id)); }
@@ -422,7 +404,7 @@ function renderPanel(n) {
   }
   eb.innerHTML = `${n.coll || V.parent.label} · <b>${pad2(S.focus + 1)}</b> / ${pad2(V.n)}`; add(eb);
   if (S.edit) return renderEditor(n);
-  add(panelTitle(n.title));
+  add(h('h1', '', n.title));
   add(h('p', '', n.summary || (n.src === 'drive' ? 'No summary yet. Use the pen to add one.' : '')));
   tagRow(n.tags, panel);
   add(metaRow(n)); add(h('div', 'file', n.src === 'drive' ? n.file : n.path));
