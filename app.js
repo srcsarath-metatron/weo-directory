@@ -739,7 +739,8 @@ async function teamSync() {
       } while (token);
     }
   } catch (e) { console.warn('WeO Directory: live Drive listing failed —', e.message); return; }
-  FRESH = found.filter(f => !known.has(f.id) && /^(video|image)\//.test(f.mimeType || '')).map(f => driveNode(f, { name: 'New' }));
+  const names = new Set(CAT.items.map(x => x.file)), sizes = new Set(CAT.items.map(x => String(x.size)));   // a file that is already in a collection, under another id, is not new
+  FRESH = found.filter(f => !known.has(f.id) && !names.has(f.name) && !(f.size && sizes.has(String(f.size))) && /^(video|image)\//.test(f.mimeType || '')).map(f => driveNode(f, { name: 'New' }));
   if (FRESH.length && V.level === 'home') goHome();
 }
 if (TEAM) { $('#srcBtn').hidden = true; if (TEAM.key) teamSync(); }
