@@ -614,6 +614,9 @@ function litDraw(ts) {
   c.globalAlpha = 1;
   if (LIT.size) litRaf = requestAnimationFrame(litDraw); else c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
 }
+// The main buttons' bubble: the goo filter once, and the drops added to a button the first time the mouse reaches it.
+document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></svg>');
+addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.pill.primary'); if (b && e.pointerType === 'mouse' && !b.querySelector(':scope>.bub')) b.insertAdjacentHTML('afterbegin', '<span class="bub" aria-hidden="true"><b></b><i class="tl"></i><i class="tl"></i><i class="tl"></i><i class="br"></i><i class="br"></i><i class="br"></i></span>'); });
 addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); PXt = e.clientX / innerWidth - .5; PYt = e.clientY / innerHeight - .5; if (!pRaf) pRaf = requestAnimationFrame(pTick); }, { passive: true });
 
 /* ---------- theatre: the portal jump out of the core ---------- */
