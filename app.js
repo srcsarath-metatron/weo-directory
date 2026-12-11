@@ -338,13 +338,18 @@ let pvT = 0, idT = 0, idC = null;
 const nowCap = h('button', 'nowCap'); nowCap.type = 'button'; nowCap.title = 'Open this clip'; core.appendChild(nowCap);
 nowCap.addEventListener('click', e => { e.stopPropagation(); if (nowCap._n) openItem(nowCap._n); });
 const playable = n => n.kind === 'video' || !!streamUrl(n);
+// Drive clips stream over the network. They start by themselves only on a computer or on Wi-Fi; on a phone or tablet on mobile data,
+// or with Data Saver on, they wait for a tap (which opens the clip). Phones that don't say what network they're on count as mobile data.
+const NET = navigator.connection, COARSE = matchMedia('(pointer: coarse)');
+const autoStream = () => { if (NET && NET.saveData) return false; const t = NET && NET.type; return t === 'wifi' || t === 'ethernet' ? true : t === 'cellular' ? false : !COARSE.matches; };
+const autoplays = n => n.kind === 'video' || (!!streamUrl(n) && autoStream());
 // With no clip selected (the collections dial), the centre plays clips picked at random from the whole library, muted, a few seconds each.
 function idleNext(c) {
   clearTimeout(idT); idT = 0; idC = c || null;
   if (V.level === 'list' || theatreOpen() || REDUCED || ARC) return;
   idT = setTimeout(() => idleNext(), c ? 2147483647 : 20000);
   if (document.hidden) return;
-  const pool = c ? [c] : ITEMS.filter(playable); if (!pool.length) { clearTimeout(idT); idT = 0; return; }
+  const pool = c ? [c].filter(autoplays) : ITEMS.filter(autoplays); if (!pool.length) { clearTimeout(idT); idT = 0; if (c) lens.style.backgroundImage = c.poster ? `url("${c.poster}")` : 'none'; return; }
   const n = pool[Math.random() * pool.length | 0], v = lensVid;
   v.classList.remove('on'); nowCap.classList.remove('on'); lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none'; lensGlyph.innerHTML = '';
   document.body.classList.add('idle');
@@ -359,7 +364,7 @@ function renderCore(n) {
   $('#eyebrow').textContent = list ? `${V.parent.label} · ${pad2(i + 1)} / ${pad2(V.n)}` : 'WeO Directory';
   $('#name').textContent = list ? n.title : n.label;
   $('#sub').textContent = list ? '' : n.type === 'coll' ? `${n.count} ${n.count === 1 ? 'item' : 'items'}${n.dur ? ' · ' + fmtLong(n.dur) : ''}` : n.type === 'add' ? 'Add a folder' : n.count != null ? n.count + ' items' : 'Google Drive';
-  const hot = S.hot && !ARC; let clip = n, url = !list ? '' : n.kind === 'video' ? n.url : streamUrl(n);   // the selected clip always plays, hovered or not
+  const hot = S.hot && !ARC; let clip = n, url = !list || !autoplays(n) ? '' : n.kind === 'video' ? n.url : streamUrl(n);   // the selected clip always plays, hovered or not
   // Pointer moving on or off the same clip: the centre keeps playing; only the copy in the wedge starts or stops.
   const same = list && !ARC && url && lensVid.dataset.u === url && !lensVid.paused;
   if (same) { clearTimeout(pvT); if (wedgeVid.getAttribute('src')) { wedgeVid.classList.remove('on'); wedgeVid.pause(); wedgeVid.removeAttribute('src'); wedgeVid.load(); } }
@@ -368,7 +373,7 @@ function renderCore(n) {
   if (!list) { setWave(null);
     const its = (hot || ARC) && n.type === 'coll' ? n.items || ITEMS.filter(x => x.folder === n.id) : [], c = its.find(x => x.poster && x.poster === n.poster && playable(x)) || its.find(playable) || null;
     if (!ARC) { if (c ? c !== idC : idC || !idT) idleNext(c); return; }
-    if (!c) return; clip = c; url = c.kind === 'video' ? c.url : streamUrl(c);      // phone: there is no centre, so the selected collection plays in its own wedge
+    if (!c || !autoplays(c)) return; clip = c; url = c.kind === 'video' ? c.url : streamUrl(c);      // phone: there is no centre, so the selected collection plays in its own wedge
   } else {
     lens.style.backgroundImage = n.poster ? `url("${n.poster}")` : 'none';
     lensGlyph.innerHTML = n.poster ? '' : (n.kind === 'page' ? ICON.page : n.src === 'drive' ? ICON.file : ICON.file);
