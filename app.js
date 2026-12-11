@@ -614,9 +614,43 @@ function litDraw(ts) {
   c.globalAlpha = 1;
   if (LIT.size) litRaf = requestAnimationFrame(litDraw); else c.clearRect(0, 0, lit.clientWidth, lit.clientHeight);
 }
-// The main buttons' bubble: the goo filter once, and the drops added to a button the first time the mouse reaches it.
-document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></svg>');
-addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.pill.primary'); if (b && e.pointerType === 'mouse' && !b.querySelector(':scope>.bub')) b.insertAdjacentHTML('afterbegin', '<span class="bub" aria-hidden="true"><b></b><i class="tl"></i><i class="tl"></i><i class="tl"></i><i class="br"></i><i class="br"></i><i class="br"></i></span>'); });
+// The main buttons' bubble, after Adrien Grsmto's "Button bubble effect": its GSAP timeline replayed exactly — same tweens, eases
+// (SlowMo 0.1/0.7, Power1 out, Elastic out 1.2/0.4), overwrite rule and 2.6x speed — sampled once into Web Animations keyframes.
+const BUBBLE = (() => {
+  const slow = r => { const p1 = .45, p3 = .55, r2 = r + (.5 - r) * .7; if (r < p1) { const q = 1 - r / p1; return r2 - q * q * q * q * r2; } if (r > p3) { const q = (r - p3) / p1; return r2 + (r - r2) * q * q * q * q; } return r2; };
+  const out = r => 1 - (1 - r) * (1 - r), P = .4, el = r => 1.2 * Math.pow(2, -10 * r) * Math.sin((r - P / 6.2832 * Math.asin(1 / 1.2)) * 6.2832 / P) + 1;
+  // [start, duration, ease, {prop: value | '+=n'}]; scale sets both axes
+  const tl = (o, a, b, c) => [[o, 1.2, slow, { x: -25, y: -25, sy: 2 }], [o + 1.2, .1, out, a[0]], [o + 1.3, 1, out, a[1]]];
+  const T = [
+    { init: { r: -45 }, tw: tl(0, [{ s: .2, x: '+=6', y: '-=2' }, { s: 0, x: '-=5', y: '-=15', o: 0 }]) },
+    { init: { r: -45 }, tw: tl(0, [{ sx: 1, sy: .8, x: '-=10', y: '-=7' }, { s: .4, x: '-=10', y: '-=10', o: 0 }]) },
+    { init: { r: -45 }, tw: tl(0, [{ s: .2, x: '-=15', y: '+=6' }, { s: 0, x: '-=15', y: '+=5', o: 0 }]) },
+    { init: { r: 45 }, tw: [[.2, 1.1, slow, { x: 30, y: 30 }], [1.3, .1, out, { s: .2, x: '-=6', y: '+=3' }], [1.4, 1, out, { s: 0, x: '+=5', y: '+=15', o: 0 }]] },
+    { init: { r: 45 }, tw: [[.2, 1.1, slow, { x: 30, y: 30 }], [1.3, .1, out, { s: .8, x: '+=7', y: '+=3' }], [1.4, 1, out, { s: .4, x: '+=7', y: '+=7', o: 0 }]] },
+    { init: { r: 45 }, tw: [[.2, 1.1, slow, { x: 30, y: 30 }], [1.2, .1, out, { s: .2, x: '+=15', y: '-=6' }], [1.4, 1, out, { s: 0, x: '+=15', y: '-=5', o: 0 }]] },
+    { init: {}, tw: [[.1, .8, out, { sy: 1.1 }], [1.2, 1.8, el, { s: 1 }]] }   // the button's own fill
+  ];
+  const base = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 };
+  const val = (t, k, tw, init, before = Infinity) => {   // the tween that started last owns the property (GSAP's auto overwrite)
+    let w = null; for (const q of tw) { const props = q[3]; if ((k in props || (props.s != null && (k === 'sx' || k === 'sy'))) && q[0] <= t && q[0] < before && (!w || q[0] >= w[0])) w = q; }
+    const v0 = k in init ? init[k] : base[k]; if (!w) return v0;
+    const from = val(w[0], k, tw, init, w[0]), raw = k in w[3] ? w[3][k] : w[3].s;
+    const to = typeof raw === 'string' ? from + (raw[0] === '-' ? -1 : 1) * parseFloat(raw.slice(2)) : raw;
+    const p = Math.min(1, (t - w[0]) / w[1]); return from + (to - from) * w[2](p);
+  };
+  const END = 3, N = 90;
+  const frames = T.map(({ init, tw }) => Array.from({ length: N + 1 }, (_, n) => { const t = n / N * END, g = k => val(t, k, tw, init);
+    return { transform: `translate(${g('x').toFixed(2)}px,${g('y').toFixed(2)}px) rotate(${g('r')}deg) scale(${g('sx').toFixed(3)},${g('sy').toFixed(3)})`, opacity: g('o').toFixed(3) }; }));
+  return { frames, ms: END / 2.6 * 1000 };
+})();
+document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/><feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="goo"/><feComposite in="SourceGraphic" in2="goo"/></filter></svg>');
+addEventListener('pointerover', e => {
+  const b = e.target.closest && e.target.closest('.pill.primary');
+  if (!b || e.pointerType !== 'mouse' || REDUCED || (e.relatedTarget && b.contains(e.relatedTarget))) return;
+  let fx = b.querySelector(':scope>.bub');
+  if (!fx) { b.insertAdjacentHTML('afterbegin', '<span class="bub" aria-hidden="true"><i class="tl"></i><i class="tl"></i><i class="tl"></i><b></b><i class="br"></i><i class="br"></i><i class="br"></i></span>'); fx = b.firstElementChild; }
+  [...fx.querySelectorAll('i.tl'), ...fx.querySelectorAll('i.br'), fx.querySelector('b')].forEach((n, k) => { n.getAnimations().forEach(a => a.cancel()); n.animate(BUBBLE.frames[k], { duration: BUBBLE.ms }); });
+});
 addEventListener('pointermove', e => { const st = document.documentElement.style; st.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); st.setProperty('--py', (e.clientY / innerHeight - .5).toFixed(3)); PXt = e.clientX / innerWidth - .5; PYt = e.clientY / innerHeight - .5; if (!pRaf) pRaf = requestAnimationFrame(pTick); }, { passive: true });
 
 /* ---------- theatre: the portal jump out of the core ---------- */
