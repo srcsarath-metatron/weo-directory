@@ -45,7 +45,15 @@ svg{display:block}
 .pill svg,.ib svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pill:hover{transform:translateY(-1px);box-shadow:var(--nm-raised)}
 .pill:active{transform:none;box-shadow:var(--nm-inset)}
-.pill.primary{background:var(--accent-ink);color:#fff;border-color:transparent;box-shadow:var(--nm-raised)}
+.pill.primary{position:relative;isolation:isolate;background:none;color:#fff;border-color:transparent;box-shadow:var(--nm-raised)}
+/* hover glow: a blurred band of the four O colours drifts round just behind the button's edge and fades in on hover */
+.pill.primary::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--accent-ink);transition:background .45s var(--ease-portal)}
+.pill.primary::before{content:'';position:absolute;inset:-3px;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(45deg,#3A95F2,#D946EF,#22C55E,#F7C62B,#3A95F2,#D946EF,#22C55E,#F7C62B,#3A95F2);background-size:400%;
+  filter:blur(7px);opacity:0;transition:opacity .3s ease-in-out;animation:oglow 20s linear infinite;animation-play-state:paused}
+.pill.primary:hover::before,.pill.primary:focus-visible::before{opacity:1;animation-play-state:running}
+@keyframes oglow{0%{background-position:0 0}50%{background-position:400% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.pill.primary::before{animation:none}}
 .pill.ghost{color:var(--ink-600)}
 /* primary action: on hover the pill leans, its shadow turns into a hard gold offset, and three chevrons run in and flash in turn */
 .pill.nx{transition:transform .32s var(--ease-portal),box-shadow .32s var(--ease-portal),background .28s}
